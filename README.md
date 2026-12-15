@@ -7,6 +7,8 @@ Karthik M A (1MS24EE029) · Adarsh M (1MS24EE032)
 Department of Electrical and Electronics Engineering, M S Ramaiah Institute of Technology, Bengaluru
 Course: Research Methodology & IPR (24AL58)
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sleader3221-dot/VeloSense/blob/main/notebook/VeloSense_Analysis.ipynb)
+
 VeloSense watches the rear-lateral blind zone of a motorcycle or scooter. It grades the hazard as SAFE (> 250 cm), WARNING (101–250 cm) or DANGER (≤ 100 cm), and warns the rider through an LED pod at the mirror, a buzzer, a vibration motor and a Bluetooth phone app. The Gen 0 prototype (ESP32 + HC-SR04, ₹645 bill of materials) works on the bench. The Gen 1 design (BSD-Moto v1.0) adds 24 GHz radar, two-stage time-to-collision (TTC) alerting and IMU-based lean and shock suppression, and has been tested in simulation.
 
 ## Repository layout
@@ -23,7 +25,7 @@ VeloSense watches the rear-lateral blind zone of a motorcycle or scooter. It gra
 
 ## Running the code
 
-**Notebook.** Open `notebook/VeloSense_Analysis.ipynb` in Google Colab and choose *Runtime → Run all*. It uses only numpy, pandas and matplotlib. Section 7 analyses bench logs from the firmware; its demonstration data is synthetic and clearly labelled, not measured.
+**Notebook.** [Open `notebook/VeloSense_Analysis.ipynb` in Google Colab](https://colab.research.google.com/github/sleader3221-dot/VeloSense/blob/main/notebook/VeloSense_Analysis.ipynb) and choose *Runtime → Run all*. It uses only numpy, pandas and matplotlib. Section 7 analyses bench logs from the firmware; its demonstration data is synthetic and clearly labelled, not measured.
 
 **Gen 0 firmware.** Use Arduino IDE 2.x with the *esp32 by Espressif Systems* package and select *ESP32 Dev Module*. Pin map:
 
