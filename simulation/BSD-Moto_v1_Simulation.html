@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BSD-Moto v1.0 — Ultimate PCB Simulation</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#050a0e;--panel:#0a1520;--border:#1a3040;--accent:#00d4ff;--accent2:#ff6b00;
+    --green:#00ff88;--red:#ff2244;--amber:#ffaa00;--dim:#0d1e2a;
+    --text:#c8e0ed;--text2:#4a7a9b;--font:'JetBrains Mono',monospace;--head:'Rajdhani',sans-serif;
+  }
+  body{background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;height:100vh;width:100vw}
+  #canvas-container{position:absolute;inset:0;z-index:1}
+  #hud{position:absolute;inset:0;z-index:10;pointer-events:none;display:grid;grid-template-columns:320px 1fr 320px;grid-template-rows:auto 1fr auto;gap:0}
+
+  /* ─── PANELS ─── */
+  .panel{background:rgba(5,10,14,0.92);border:1px solid var(--border);backdrop-filter:blur(12px);pointer-events:auto}
+  .panel-hdr{font-family:var(--head);font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent);padding:8px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+  .panel-hdr .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .panel-body{padding:10px 12px}
+
+  /* ─── LEFT PANEL ─── */
+  #panel-left{grid-column:1;grid-row:1/4;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+  
+  /* ─── RIGHT PANEL ─── */
+  #panel-right{grid-column:3;grid-row:1/4;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+  
+  /* ─── TOP BAR ─── */
+  #topbar{grid-column:2;grid-row:1;border-bottom:1px solid var(--border);padding:8px 20px;display:flex;align-items:center;justify-content:space-between;pointer-events:auto}
+  #topbar h1{font-family:var(--head);font-size:20px;font-weight:700;letter-spacing:3px;color:var(--accent)}
+  #topbar .sub{font-size:9px;color:var(--text2);letter-spacing:1.5px}
+
+  /* ─── BOTTOM BAR ─── */
+  #bottombar{grid-column:2;grid-row:3;border-top:1px solid var(--border);padding:8px 16px;display:flex;align-items:center;gap:16px;pointer-events:auto}
+
+  /* ─── STATUS LEDGES ─── */
+  .sled{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text2)}
+  .sled .led{width:8px;height:8px;border-radius:50%;border:1px solid rgba(255,255,255,.1)}
+  .led-grn{background:var(--green);box-shadow:0 0 8px var(--green)!important}
+  .led-red{background:var(--red);box-shadow:0 0 8px var(--red)!important}
+  .led-amb{background:var(--amber);box-shadow:0 0 8px var(--amber)!important}
+  .led-off{background:#1a3040!important;box-shadow:none!important}
+
+  /* ─── DATA ROWS ─── */
+  .drow{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(26,48,64,.5);font-size:10px}
+  .drow:last-child{border-bottom:none}
+  .drow .lbl{color:var(--text2)}
+  .drow .val{color:var(--text);font-weight:600;font-family:var(--font)}
+  .val-grn{color:var(--green)!important}
+  .val-red{color:var(--red)!important}
+  .val-amb{color:var(--amber)!important}
+  .val-acc{color:var(--accent)!important}
+
+  /* ─── SLIDERS ─── */
+  .slider-row{margin:6px 0}
+  .slider-row label{display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-bottom:3px}
+  .slider-row label span{color:var(--text);font-weight:600}
+  input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--border);border-radius:2px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 6px var(--accent)}
+  input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,var(--accent) var(--val,50%),var(--border) var(--val,50%));border-radius:2px}
+
+  /* ─── BUTTONS ─── */
+  .btn{font-family:var(--font);font-size:10px;font-weight:600;letter-spacing:1px;padding:6px 12px;border-radius:3px;cursor:pointer;border:1px solid;transition:all .15s;text-transform:uppercase}
+  .btn-acc{background:transparent;border-color:var(--accent);color:var(--accent)}
+  .btn-acc:hover{background:var(--accent);color:#000}
+  .btn-acc.active{background:var(--accent);color:#000;box-shadow:0 0 12px var(--accent)}
+  .btn-grn{background:transparent;border-color:var(--green);color:var(--green)}
+  .btn-grn:hover,.btn-grn.active{background:var(--green);color:#000;box-shadow:0 0 12px var(--green)}
+  .btn-red{background:transparent;border-color:var(--red);color:var(--red)}
+  .btn-red:hover,.btn-red.active{background:var(--red);color:#fff;box-shadow:0 0 12px var(--red)}
+  .btn-amb{background:transparent;border-color:var(--amber);color:var(--amber)}
+  .btn-amb.active{background:var(--amber);color:#000;box-shadow:0 0 12px var(--amber)}
+  .btn:disabled{opacity:.3;cursor:not-allowed}
+
+  /* ─── OSCILLOSCOPE ─── */
+  #scope{width:100%;height:80px;border:1px solid var(--border);border-radius:3px;background:#030810}
+
+  /* ─── SECTION TITLE ─── */
+  .sec{font-family:var(--head);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--accent2);margin:10px 0 5px;opacity:.8}
+
+  /* ─── BOM TABLE ─── */
+  .bom-table{width:100%;border-collapse:collapse;font-size:9px}
+  .bom-table th{color:var(--text2);font-weight:600;padding:3px 4px;text-align:left;border-bottom:1px solid var(--border)}
+  .bom-table td{padding:3px 4px;border-bottom:1px solid rgba(26,48,64,.3);color:var(--text)}
+  .bom-table tr:hover td{background:rgba(0,212,255,.04)}
+  .lcsc{color:var(--accent);font-size:8px;cursor:pointer}
+  .price{color:var(--green);font-size:9px}
+
+  /* ─── IMU GAUGE ─── */
+  #imu-canvas{display:block;margin:0 auto}
+
+  /* ─── ALERT DISPLAY ─── */
+  #alert-box{padding:8px 12px;border-radius:3px;font-family:var(--head);font-size:13px;font-weight:700;letter-spacing:2px;text-align:center;transition:all .2s;border:1px solid var(--border);color:var(--text2);background:rgba(0,0,0,.3)}
+  #alert-box.alert-crit{background:rgba(255,34,68,.12);border-color:var(--red);color:var(--red);box-shadow:0 0 20px rgba(255,34,68,.3);animation:flashbox .25s infinite}
+  #alert-box.alert-warn{background:rgba(255,170,0,.1);border-color:var(--amber);color:var(--amber);box-shadow:0 0 12px rgba(255,170,0,.2)}
+  #alert-box.alert-ok{background:rgba(0,255,136,.08);border-color:var(--green);color:var(--green)}
+  @keyframes flashbox{0%,100%{opacity:1}50%{opacity:.5}}
+
+  /* ─── MIRROR INDICATORS ─── */
+  .mirror-ind{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--head);font-size:18px;font-weight:700;border:2px solid var(--border);background:#0a1520;transition:all .2s}
+  .mirror-ind.warn{border-color:var(--amber)!important;background:rgba(255,170,0,.12)!important;color:var(--amber)!important;box-shadow:0 0 20px rgba(255,170,0,.4)!important}
+  .mirror-ind.crit{border-color:var(--red)!important;background:rgba(255,34,68,.15)!important;color:var(--red)!important;animation:mirrflash .2s infinite!important}
+  @keyframes mirrflash{0%,100%{box-shadow:0 0 25px rgba(255,34,68,.7)}50%{box-shadow:0 0 5px rgba(255,34,68,.2)}}
+
+  /* ─── UART LOG ─── */
+  #uart-log{height:80px;overflow-y:auto;font-size:8px;color:#2a5a6a;line-height:1.6;padding:4px}
+  #uart-log .line-new{color:var(--text);animation:fadein .5s forwards}
+  #uart-log .line-old{color:#1a4050}
+  @keyframes fadein{from{color:var(--accent)}to{color:var(--text)}}
+
+  /* ─── WAVEFORM ─── */
+  .wv-wrap{height:50px;position:relative;overflow:hidden;border:1px solid var(--border);border-radius:2px;background:#030810;margin:4px 0}
+
+  /* ─── TOGGLE ─── */
+  .toggle-wrap{display:flex;align-items:center;gap:8px}
+  .toggle{position:relative;width:36px;height:20px}
+  .toggle input{opacity:0;width:0;height:0}
+  .toggle-slider{position:absolute;inset:0;background:#1a3040;border-radius:20px;cursor:pointer;transition:.3s}
+  .toggle-slider:before{content:'';position:absolute;height:14px;width:14px;left:3px;bottom:3px;background:white;border-radius:50%;transition:.3s}
+  input:checked + .toggle-slider{background:var(--green);box-shadow:0 0 8px var(--green)}
+  input:checked + .toggle-slider:before{transform:translateX(16px)}
+
+  /* ─── POWER METER ─── */
+  .pwr-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:3px 0}
+  .pwr-fill{height:100%;border-radius:3px;transition:width .1s} /* faster transition for live noise */
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar{width:4px}
+  ::-webkit-scrollbar-track{background:var(--dim)}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+  /* ─── PCB TOOLTIP ─── */
+  #tooltip{position:absolute;z-index:99;background:rgba(5,10,14,.95);border:1px solid var(--accent);padding:8px 12px;border-radius:4px;font-size:10px;pointer-events:none;display:none;max-width:220px;line-height:1.6}
+  #tooltip .tt-name{color:var(--accent);font-family:var(--head);font-size:12px;font-weight:700;margin-bottom:4px}
+  #tooltip .tt-row{display:flex;justify-content:space-between;gap:12px;color:var(--text2)}
+  #tooltip .tt-row span:last-child{color:var(--text)}
+
+  /* ─── SCHEMATIC VIEW ─── */
+  #schematic{display:none;position:absolute;inset:0;z-index:50;background:rgba(5,10,14,.97);overflow:auto}
+  #schematic.show{display:block}
+  #sch-canvas{display:block;margin:40px auto}
+
+  /* Gerber export modal */
+  #gerber-modal{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.8);align-items:center;justify-content:center}
+  #gerber-modal.show{display:flex}
+  #gerber-inner{background:var(--panel);border:1px solid var(--border);padding:24px;border-radius:6px;width:500px;max-width:90vw}
+
+  .flex{display:flex}.gap2{gap:8px}.jcb{justify-content:space-between}.ac{align-items:center}.wrap{flex-wrap:wrap}.col{flex-direction:column}
+  .w100{width:100%}
+  hr.dim{border:none;border-top:1px solid var(--border);margin:8px 0}
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div id="tooltip"></div>
+<div id="schematic"><canvas id="sch-canvas" width="1400" height="900"></canvas><button onclick="document.getElementById('schematic').classList.remove('show')" style="position:fixed;top:16px;right:24px;z-index:51" class="btn btn-acc">✕ Close</button></div>
+
+<div id="gerber-modal">
+  <div id="gerber-inner">
+    <div style="font-family:var(--head);font-size:18px;color:var(--accent);margin-bottom:16px">📦 Gerber Export — JLCPCB Ready</div>
+    <div id="gerber-log" style="font-size:10px;color:var(--text2);height:200px;overflow-y:auto;background:#030810;padding:10px;border-radius:4px;font-family:var(--font);line-height:1.8"></div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="btn-dl-gerber" class="btn btn-grn" style="flex:1">⬇ Download Gerbers</button>
+      <button onclick="document.getElementById('gerber-modal').classList.remove('show')" class="btn btn-acc">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+
+  <!-- ═══ LEFT PANEL ═══ -->
+  <div id="panel-left" class="panel">
+    <div class="panel-hdr"><span class="dot"></span>SYSTEM CONTROL</div>
+    <div class="panel-body" style="flex:1;overflow-y:auto">
+
+      <!-- Power Control -->
+      <div class="sec">Power System</div>
+      <div class="drow"><span class="lbl">VIN (Barrel Jack)</span><span class="val" id="vin-val">0.0V</span></div>
+      <div class="drow"><span class="lbl">5V Rail (LM7805)</span><span class="val" id="v5-val">0.0V</span></div>
+      <div class="drow"><span class="lbl">3.3V Rail (AMS1117)</span><span class="val" id="v33-val">0.0V</span></div>
+      <div class="drow"><span class="lbl">Fuse (10A)</span><span class="val" id="fuse-val">OK</span></div>
+      <div class="drow"><span class="lbl">LM7805 Temp</span><span class="val" id="reg-temp">25.0°C</span></div>
+      <div style="margin:8px 0">
+        <div style="font-size:9px;color:var(--text2);margin-bottom:2px">Total Current Draw</div>
+        <div class="pwr-bar"><div class="pwr-fill" id="curr-bar" style="width:0%;background:var(--green)"></div></div>
+        <div style="font-size:9px;color:var(--text2);text-align:right" id="curr-val">0 mA / 2000 mA</div>
+      </div>
+
+      <div class="flex gap2" style="margin:8px 0">
+        <label class="toggle-wrap flex-1">
+          <div class="toggle"><input type="checkbox" id="tog-pwr"><span class="toggle-slider"></span></div>
+          <span style="font-size:10px">Ignition ON</span>
+        </label>
+        <label class="toggle-wrap flex-1">
+          <div class="toggle"><input type="checkbox" id="tog-prog"><span class="toggle-slider"></span></div>
+          <span style="font-size:10px">USB Prog Mode</span>
+        </label>
+      </div>
+
+      <!-- ESP32 Control -->
+      <div class="sec">ESP32-WROOM-32D</div>
+      <div class="drow"><span class="lbl">CPU Freq</span><span class="val" id="cpu-freq">-- MHz</span></div>
+      <div class="drow"><span class="lbl">Flash</span><span class="val">4MB SPI</span></div>
+      <div class="drow"><span class="lbl">WiFi</span><span class="val" id="wifi-st">OFF</span></div>
+      <div class="drow"><span class="lbl">Status LED (GPIO2)</span><span class="val"><span class="led" id="led-status"></span></span></div>
+      <div class="flex gap2" style="margin:6px 0">
+        <button class="btn btn-acc flex-1" id="btn-boot" style="font-size:9px">⬡ BOOT (GPIO0)</button>
+        <button class="btn btn-red flex-1" id="btn-en" style="font-size:9px">↺ RESET (EN)</button>
+      </div>
+
+      <!-- Radar Sensors -->
+      <div class="sec">HLK-LD2410 Radar (Live Physics)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div style="border:1px solid var(--border);padding:6px;border-radius:3px">
+          <div style="font-size:9px;color:var(--text2);margin-bottom:4px">LEFT (UART1)</div>
+          <div class="drow"><span class="lbl" style="font-size:9px">Dist</span><span class="val" id="ld-l-dist">--</span></div>
+          <div class="drow"><span class="lbl" style="font-size:9px">Energy</span><span class="val" id="ld-l-eng">--</span></div>
+          <div class="drow"><span class="lbl" style="font-size:9px">State</span><span class="val" id="ld-l-st">--</span></div>
+          <div class="flex gap2" style="margin-top:4px">
+            <button class="btn btn-amb flex-1" id="btn-tgt-l" style="font-size:8px;padding:4px" disabled>TGT L</button>
+          </div>
+        </div>
+        <div style="border:1px solid var(--border);padding:6px;border-radius:3px">
+          <div style="font-size:9px;color:var(--text2);margin-bottom:4px">RIGHT (UART2)</div>
+          <div class="drow"><span class="lbl" style="font-size:9px">Dist</span><span class="val" id="ld-r-dist">--</span></div>
+          <div class="drow"><span class="lbl" style="font-size:9px">Energy</span><span class="val" id="ld-r-eng">--</span></div>
+          <div class="drow"><span class="lbl" style="font-size:9px">State</span><span class="val" id="ld-r-st">--</span></div>
+          <div class="flex gap2" style="margin-top:4px">
+            <button class="btn btn-amb flex-1" id="btn-tgt-r" style="font-size:8px;padding:4px" disabled>TGT R</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ultrasonic -->
+      <div class="sec">HC-SR04 Ultrasonic</div>
+      <div class="slider-row">
+        <label>Rear Distance <span id="us-dist-lbl">250 cm</span></label>
+        <input type="range" id="sl-us" min="2" max="400" value="250" disabled>
+      </div>
+      <div class="drow"><span class="lbl">TRIG GPIO13</span><span class="val"><span class="led" id="led-trig"></span></span></div>
+      <div class="drow"><span class="lbl">ECHO GPIO14</span><span class="val"><span class="led" id="led-echo"></span></span></div>
+      <canvas id="scope" height="60"></canvas>
+
+      <!-- IMU -->
+      <div class="sec">MPU-6050 IMU (I²C 0x68)</div>
+      <canvas id="imu-canvas" width="200" height="80"></canvas>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:4px">
+        <div style="font-size:9px;text-align:center"><div class="val" id="ax">0.0</div><div style="color:var(--text2)">Ax</div></div>
+        <div style="font-size:9px;text-align:center"><div class="val" id="ay">0.0</div><div style="color:var(--text2)">Ay</div></div>
+        <div style="font-size:9px;text-align:center"><div class="val" id="az">9.8</div><div style="color:var(--text2)">Az</div></div>
+        <div style="font-size:9px;text-align:center"><div class="val" id="gx">0.0</div><div style="color:var(--text2)">Gx°</div></div>
+        <div style="font-size:9px;text-align:center"><div class="val" id="gy">0.0</div><div style="color:var(--text2)">Gy°</div></div>
+        <div style="font-size:9px;text-align:center"><div class="val" id="gz">0.0</div><div style="color:var(--text2)">Gz°</div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ TOP BAR ═══ -->
+  <div id="topbar">
+    <div>
+      <div class="h1">BSD-MOTO v1.0</div>
+      <div class="sub">BLIND SPOT DETECTOR · ESP32-WROOM-32D · 100×60mm FR4 2-LAYER · JLCPCB</div>
+    </div>
+    <div class="flex gap2 ac">
+      <div id="alert-box">SYSTEM OFFLINE</div>
+    </div>
+    <div class="flex gap2">
+      <button class="btn btn-acc" id="btn-view-sch">⊞ Schematic</button>
+      <button class="btn btn-acc" id="btn-gerber">⬇ Gerbers</button>
+      <button class="btn btn-acc" id="btn-reset-cam">↺ View</button>
+    </div>
+  </div>
+
+  <!-- ═══ BOTTOM BAR ═══ -->
+  <div id="bottombar">
+    <div class="sled"><div class="led led-off" id="sled-pwr"></div>3.3V PWR</div>
+    <div class="sled"><div class="led led-off" id="sled-5v"></div>5V RAIL</div>
+    <div class="sled"><div class="led led-off" id="sled-l"></div>RADAR-L</div>
+    <div class="sled"><div class="led led-off" id="sled-r"></div>RADAR-R</div>
+    <div class="sled"><div class="led led-off" id="sled-us"></div>ULTRASONIC</div>
+    <div class="sled"><div class="led led-off" id="sled-imu"></div>IMU</div>
+    <div class="sled"><div class="led led-off" id="sled-drv"></div>DRV2605L</div>
+    <div class="sled"><div class="led led-off" id="sled-oled"></div>OLED</div>
+    <div class="sled"><div class="led led-off" id="sled-led"></div>LED STRIP</div>
+    <div style="flex:1"></div>
+    <div style="font-size:9px;color:var(--text2)" id="drc-status">DRC: --</div>
+    <div style="font-size:9px;color:var(--text2)" id="trace-info">Traces: Cu F.Cu B.Cu</div>
+  </div>
+
+  <!-- ═══ RIGHT PANEL ═══ -->
+  <div id="panel-right" class="panel">
+    <div class="panel-hdr"><span class="dot" style="background:var(--accent2);box-shadow:0 0 6px var(--accent2)"></span>OUTPUTS & ANALYSIS</div>
+    <div class="panel-body">
+
+      <!-- Mirror Indicators -->
+      <div class="sec">Mirror Indicators</div>
+      <div class="flex gap2 ac" style="justify-content:center;margin:8px 0">
+        <div style="text-align:center">
+          <div class="mirror-ind" id="mirr-l" style="color:var(--text2)">L</div>
+          <div style="font-size:9px;color:var(--text2);margin-top:4px">Left Mirror</div>
+          <div style="font-size:8px;color:var(--text2)" id="mirr-l-dist">--</div>
+        </div>
+        <div style="flex:1;text-align:center;font-size:9px;color:var(--text2)" id="ttc-display">
+          <div style="font-size:22px;font-family:var(--head);color:var(--accent);font-weight:700" id="ttc-big">--</div>
+          <div>TTC (sec)</div>
+          <div style="margin-top:4px;font-size:8px" id="speed-info">Rel: 0 km/h</div>
+        </div>
+        <div style="text-align:center">
+          <div class="mirror-ind" id="mirr-r" style="color:var(--text2)">R</div>
+          <div style="font-size:9px;color:var(--text2);margin-top:4px">Right Mirror</div>
+          <div style="font-size:8px;color:var(--text2)" id="mirr-r-dist">--</div>
+        </div>
+      </div>
+
+      <!-- Output Drivers -->
+      <div class="sec">Output Stages</div>
+      <div class="slider-row">
+        <label>LED Strip Brightness (GPIO25 PWM) <span id="led-br-val">0%</span></label>
+        <input type="range" id="sl-led-br" min="0" max="100" value="0" disabled>
+      </div>
+      <div class="drow"><span class="lbl">DRV2605L Haptic L</span><span class="val" id="hap-l">IDLE</span></div>
+      <div class="drow"><span class="lbl">DRV2605L Haptic R</span><span class="val" id="hap-r">IDLE</span></div>
+      <div class="drow"><span class="lbl">Buzzer (GPIO27)</span><span class="val" id="buz-val">OFF</span></div>
+      <div class="flex gap2" style="margin:6px 0">
+        <label class="toggle-wrap">
+          <div class="toggle"><input type="checkbox" id="tog-audio" disabled checked><span class="toggle-slider"></span></div>
+          <span style="font-size:10px">Buzzer Enabled</span>
+        </label>
+      </div>
+
+      <!-- Radar Parameters -->
+      <div class="sec">Radar Kinematics (Live)</div>
+      <div class="slider-row">
+        <label>Target L — Distance <span id="sl-dl-val">20.0 m</span></label>
+        <input type="range" id="sl-dl" min="0.5" max="20" step="0.1" value="20" disabled>
+      </div>
+      <div class="slider-row">
+        <label>Target L — Rel. Speed <span id="sl-vl-val">15 km/h</span></label>
+        <input type="range" id="sl-vl" min="-10" max="80" value="15" disabled>
+      </div>
+      <div class="slider-row">
+        <label>Target R — Distance <span id="sl-dr-val">20.0 m</span></label>
+        <input type="range" id="sl-dr" min="0.5" max="20" step="0.1" value="20" disabled>
+      </div>
+      <div class="slider-row">
+        <label>Target R — Rel. Speed <span id="sl-vr-val">30 km/h</span></label>
+        <input type="range" id="sl-vr" min="-10" max="80" value="30" disabled>
+      </div>
+
+      <!-- UART Log -->
+      <div class="sec">UART Live Frame Log</div>
+      <div id="uart-log" style="background:#030810;border:1px solid var(--border);border-radius:3px"></div>
+
+      <!-- DRV2605L -->
+      <div class="sec">DRV2605L (I²C 0x5A)</div>
+      <div class="drow"><span class="lbl">EN GPIO26</span><span class="val" id="drv-en">LOW</span></div>
+      <div class="drow"><span class="lbl">Effect Library</span><span class="val">ROM Lib 1</span></div>
+      <div class="drow"><span class="lbl">Waveform</span><span class="val" id="drv-wv">IDLE</span></div>
+      <canvas id="haptic-canvas" width="260" height="40" style="margin:6px 0;border:1px solid var(--border);border-radius:2px;display:block"></canvas>
+
+      <!-- OLED SSD1306 -->
+      <div class="sec">SSD1306 OLED (128×64)</div>
+      <canvas id="oled-canvas" width="128" height="64" style="display:block;margin:4px auto;border:1px solid var(--border);image-rendering:pixelated;background:#000;transform:scale(2);transform-origin:top left;height:128px"></canvas>
+      <div style="height:64px"></div>
+
+      <hr class="dim">
+
+      <!-- BOM -->
+      <div class="sec">Bill of Materials (LCSC)</div>
+      <table class="bom-table" id="bom-table">
+        <thead><tr><th>Ref</th><th>Part</th><th>LCSC</th><th>Qty</th><th>₹</th></tr></thead>
+        <tbody id="bom-body"></tbody>
+      </table>
+
+      <div class="flex gap2" style="margin-top:8px">
+        <div style="font-size:9px;color:var(--text2)">Total BOM Cost:</div>
+        <div style="font-size:9px;color:var(--green);font-weight:700" id="bom-total">₹ 0</div>
+      </div>
+
+      <hr class="dim">
+
+      <!-- DRC Report -->
+      <div class="sec">DRC Report</div>
+      <div id="drc-report" style="font-size:9px;color:var(--text2);line-height:1.8;background:#030810;padding:8px;border-radius:3px;border:1px solid var(--border)">
+        Run simulation to generate DRC report...
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const S = {
+  pwr: false, progMode: false, bootPressed: false, audioOn: true,
+  tgtL: false, tgtR: false,
+  distL: 20, speedL: 15, distR: 20, speedR: 30, // Better defaults for live physics
+  usDist: 250,
+  ledBr: 0,
+  ttcL: 999, ttcR: 999,
+  alertLevel: -1, // -1=off, 0=idle, 1=warn, 2=crit
+  activeAlert: null,
+  regTemp: 25, current: 0,
+  imuRoll: 0, imuPitch: 0, imuYaw: 0, imuAx: 0, imuAy: 0, imuAz: 9.81,
+  oledFrame: 0,
+  uartBuf: [],
+  drvActive: false, drvSide: null,
+  flashToggle: false,
+  lastTime: null
+};
+
+// BOM Data
+const BOM = [
+  {ref:'U1', part:'ESP32-WROOM-32D', lcsc:'C473012', qty:1, cost:280},
+  {ref:'U2', part:'CH340C USB-UART', lcsc:'C84681', qty:1, cost:8},
+  {ref:'U3', part:'LM7805CT TO-220', lcsc:'C77678', qty:1, cost:12},
+  {ref:'U4', part:'AMS1117-3.3 SOT-223', lcsc:'C6186', qty:1, cost:3},
+  {ref:'U5', part:'DRV2605L I2C', lcsc:'C192583', qty:1, cost:85},
+  {ref:'U6', part:'MPU-6050 QFN-24', lcsc:'C24112', qty:1, cost:22},
+  {ref:'D1', part:'P6KE15A TVS', lcsc:'C77000', qty:1, cost:4},
+  {ref:'D2-3', part:'BC847 NPN SOT-23', lcsc:'C8547', qty:2, cost:1},
+  {ref:'C1', part:'1000uF/25V Elec.', lcsc:'C62499', qty:1, cost:6},
+  {ref:'C2-6', part:'100nF 0402 MLCC', lcsc:'C49678', qty:5, cost:1},
+  {ref:'C7-10', part:'10uF 0805 MLCC', lcsc:'C15850', qty:4, cost:2},
+  {ref:'R1-5', part:'1k 0402 Resistor', lcsc:'C11702', qty:5, cost:1},
+  {ref:'R6-7', part:'4.7k 0402 Resistor', lcsc:'C25905', qty:2, cost:1},
+  {ref:'F1', part:'10A Blade Fuse Hldr', lcsc:'C284357', qty:1, cost:8},
+  {ref:'J1', part:'DC Barrel 5.5/2.1', lcsc:'C136744', qty:1, cost:5},
+  {ref:'J2-3', part:'JST-PH 4-pin SMD', lcsc:'C157935', qty:2, cost:4},
+  {ref:'J4-5', part:'JST-PH 2-pin SMD', lcsc:'C157930', qty:2, cost:3},
+  {ref:'J6', part:'JST-SM 3-pin', lcsc:'C265052', qty:1, cost:4},
+  {ref:'J7', part:'USB-C 16P SMD', lcsc:'C165948', qty:1, cost:6},
+  {ref:'SW1-2', part:'6×6 SMD Tactile', lcsc:'C318884', qty:2, cost:2},
+  {ref:'LED1', part:'Green 0402 LED', lcsc:'C2286', qty:1, cost:1},
+  {ref:'L1', part:'SSD1306 OLED 0.96"', lcsc:'C98560', qty:1, cost:38},
+  {ref:'PCB', part:'2L FR4 100×60mm', lcsc:'JLCPCB', qty:5, cost:120},
+];
+
+// ═══════════════════════════════════════════════════════
+//  THREE.JS SETUP
+// ═══════════════════════════════════════════════════════
+let scene, camera, renderer, orbitCtrl;
+let componentMeshes = []; 
+let radarLightL, radarLightR, buzzerLight, statusLedLight;
+let espMesh, ch340Mesh, lm7805Mesh, ams1117Mesh, mpuMesh, drvMesh, led0402Mesh;
+let pcbGroup;
+
+(function initThree() {
+  const cont = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050a0e);
+  scene.fog = new THREE.FogExp2(0x050a0e, 0.0012);
+
+  camera = new THREE.PerspectiveCamera(40, window.innerWidth/window.innerHeight, 0.5, 2000);
+  camera.position.set(0, 180, 130);
+
+  renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  cont.appendChild(renderer.domElement);
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0x102030, 1.5));
+  const dir = new THREE.DirectionalLight(0xfff0e8, 1.2);
+  dir.position.set(60, 120, 80); dir.castShadow = true;
+  dir.shadow.mapSize.set(4096, 4096); dir.shadow.camera.near = 10; dir.shadow.camera.far = 400;
+  dir.shadow.camera.left = -120; dir.shadow.camera.right = 120;
+  dir.shadow.camera.top = 120; dir.shadow.camera.bottom = -120;
+  scene.add(dir);
+  
+  const dirLight2 = new THREE.DirectionalLight(0x4080ff, 0.5);
+  dirLight2.position.set(-50, 60, -40);
+  scene.add(dirLight2);
+  
+  const dirLight3 = new THREE.DirectionalLight(0xff8040, 0.2);
+  dirLight3.position.set(80, 30, 80);
+  scene.add(dirLight3);
+
+  orbitCtrl = new THREE.OrbitControls(camera, renderer.domElement);
+  orbitCtrl.enableDamping = true; orbitCtrl.dampingFactor = 0.06;
+  orbitCtrl.maxPolarAngle = Math.PI*0.48;
+  orbitCtrl.target.set(0, 0, 0);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth/window.innerHeight; 
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  renderer.domElement.addEventListener('mousemove', onMouseMove);
+})();
+
+// ═══════════════════════════════════════════════════════
+//  MATERIALS
+// ═══════════════════════════════════════════════════════
+const M = {
+  fr4:    new THREE.MeshPhongMaterial({color:0x00661a, shininess:20, specular:0x003310}),
+  fr4b:   new THREE.MeshPhongMaterial({color:0x003312, shininess:15}),
+  gold:   new THREE.MeshStandardMaterial({color:0xd4a842, metalness:0.85, roughness:0.2}),
+  silver: new THREE.MeshStandardMaterial({color:0xb8bcc8, metalness:0.9, roughness:0.15}),
+  chip:   new THREE.MeshPhongMaterial({color:0x0d1117, shininess:50, specular:0x222222}),
+  chip2:  new THREE.MeshPhongMaterial({color:0x1a1a2e, shininess:40}),
+  chipB:  new THREE.MeshPhongMaterial({color:0x060810, shininess:60}),
+  epoxy:  new THREE.MeshPhongMaterial({color:0x1a1a1a, shininess:5}),
+  connW:  new THREE.MeshPhongMaterial({color:0xf0f0f0}),
+  connB:  new THREE.MeshPhongMaterial({color:0x111111}),
+  connR:  new THREE.MeshPhongMaterial({color:0xcc0000}),
+  connY:  new THREE.MeshPhongMaterial({color:0xcccc00}),
+  connG:  new THREE.MeshPhongMaterial({color:0x00aa00}),
+  copTr:  new THREE.MeshStandardMaterial({color:0xd4a842, metalness:0.8, roughness:0.3, transparent:true, opacity:0.9}),
+  via:    new THREE.MeshStandardMaterial({color:0xd4a842, metalness:0.9, roughness:0.1}),
+  res:    new THREE.MeshPhongMaterial({color:0x1a1a1a, shininess:30}),
+  cap:    new THREE.MeshPhongMaterial({color:0xffd700, shininess:40}),
+  elec:   new THREE.MeshPhongMaterial({color:0x111111, shininess:10}),
+  elecTop:new THREE.MeshPhongMaterial({color:0x444444}),
+  usbC:   new THREE.MeshStandardMaterial({color:0x808080, metalness:0.95, roughness:0.05}),
+  solder: new THREE.MeshStandardMaterial({color:0xd0d0d0, metalness:0.7, roughness:0.3}),
+  led_g:  new THREE.MeshPhongMaterial({color:0x00ff44, emissive:0x006622, shininess:80}),
+  tvs:    new THREE.MeshPhongMaterial({color:0x222222, shininess:20}),
+  to220:  new THREE.MeshStandardMaterial({color:0x222222, metalness:0.5, roughness:0.5}),
+  to220tab:new THREE.MeshStandardMaterial({color:0x888888, metalness:0.9, roughness:0.2}),
+  pcbEdge:new THREE.MeshStandardMaterial({color:0xffdd99, metalness:0.3, roughness:0.6}),
+};
+
+const ledGlowMat  = new THREE.MeshPhongMaterial({color:0x00ff88, emissive:0x00ff88, emissiveIntensity:0, shininess:80});
+const ledGlowRed  = new THREE.MeshPhongMaterial({color:0xff2244, emissive:0xff2244, emissiveIntensity:0, shininess:80});
+const ledGlowAmb  = new THREE.MeshPhongMaterial({color:0xffaa00, emissive:0xffaa00, emissiveIntensity:0, shininess:80});
+
+// ═══════════════════════════════════════════════════════
+//  PCB BUILD HELPERS
+// ═══════════════════════════════════════════════════════
+function box(g, x, y, z, w, h, d, mat, name='', desc='') {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  g.add(m);
+  if(name) componentMeshes.push({mesh:m, name, desc});
+  return m;
+}
+function cyl(g, x, y, z, r, h, mat, name='', desc='') {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), mat);
+  m.position.set(x, y, z); m.castShadow = true;
+  g.add(m);
+  if(name) componentMeshes.push({mesh:m, name, desc});
+  return m;
+}
+function trace(g, x1, z1, x2, z2, y, w, mat) {
+  const dx = x2-x1, dz = z2-z1, len = Math.sqrt(dx*dx+dz*dz);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, w), mat);
+  m.position.set((x1+x2)/2, y, (z1+z2)/2);
+  m.rotation.y = Math.atan2(dz, dx);
+  g.add(m); return m;
+}
+function via(g, x, z, y=0) {
+  cyl(g, x, y+0.8, z, 0.6, 1.6, M.via);
+}
+function label3d(g, x, y, z, text, scale=1) {
+  const cv = document.createElement('canvas'); cv.width=256; cv.height=48;
+  const cx = cv.getContext('2d');
+  cx.clearRect(0,0,256,48);
+  cx.font = `bold ${14}px JetBrains Mono, monospace`;
+  cx.fillStyle = '#60a5fa'; cx.textAlign='center'; cx.textBaseline='middle';
+  cx.fillText(text, 128, 24);
+  const tex = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sp.position.set(x, y+7, z); sp.scale.set(14*scale, 2.6*scale, 1);
+  g.add(sp);
+}
+
+// ═══════════════════════════════════════════════════════
+//  BUILD PCB
+// ═══════════════════════════════════════════════════════
+function buildPCB() {
+  pcbGroup = new THREE.Group();
+  scene.add(pcbGroup);
+
+  const W=100, D=60;
+
+  // PCB Substrate
+  box(pcbGroup, 0,0,0, W, 0.4, D, M.fr4b);
+  box(pcbGroup, 0,0.9,0, W, 1.4, D, M.fr4);
+  box(pcbGroup, 0,1.8,0, W, 0.4, D, M.fr4);
+  box(pcbGroup, 0,0.9,0, W+0.2, 1.8, D+0.2, M.pcbEdge, '');
+  box(pcbGroup, 0, 2.0, 0, 99, 0.05, 59, M.copTr);
+
+  [[-(W/2-4), -(D/2-4)],[-(W/2-4),(D/2-4)],[(W/2-4),-(D/2-4)],[(W/2-4),(D/2-4)]].forEach(([x,z]) => {
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,3,16), new THREE.MeshBasicMaterial({color:0x050a0e}));
+    hole.position.set(x,0.9,z); pcbGroup.add(hole);
+    cyl(pcbGroup, x,0.9,z, 3,0.1, M.gold);
+  });
+
+  const PSX = -38; 
+  box(pcbGroup, PSX, 3.5, 22, 12, 7, 10, M.connB, 'J1 — DC Barrel Jack 5.5/2.1mm', 'VIN input. Connects to 12V motorcycle battery. Protected by TVS D1 + 10A fuse.');
+  box(pcbGroup, PSX, 2, 22, 6, 1.2, 6, M.silver);
+  box(pcbGroup, PSX, 2, 22, 1.5, 3, 1.5, M.silver);
+  label3d(pcbGroup, PSX, 3, 22, 'J1 VIN', 0.9);
+
+  box(pcbGroup, PSX+14, 3.5, 22, 14, 7, 10, M.connB, 'F1 — 10A Blade Fuse Holder', 'ATO blade fuse. Protects against shorts. Max 10A (50W at 5V).');
+  box(pcbGroup, PSX+14, 5.5, 22, 10, 2, 6, M.silver);
+  box(pcbGroup, PSX+10, 3.5, 22, 3, 6, 3, M.connY);
+  box(pcbGroup, PSX+18, 3.5, 22, 3, 6, 3, M.connY);
+  label3d(pcbGroup, PSX+14, 3, 22, 'F1 10A', 0.9);
+
+  box(pcbGroup, PSX+5, 2.5, 16, 6, 3, 2.5, M.tvs, 'D1 — P6KE15A TVS Diode', 'Transient voltage suppressor. Clamps spikes to 15V.');
+  cyl(pcbGroup, PSX+2, 2.5, 16, 1, 3, M.silver); cyl(pcbGroup, PSX+8, 2.5, 16, 1, 3, M.silver);
+  label3d(pcbGroup, PSX+5, 2, 16, 'D1 TVS', 0.85);
+
+  cyl(pcbGroup, PSX+5, 5.5, 8, 4.5, 11, M.elec, 'C1 — 1000µF/25V Electrolytic', 'Bulk capacitor. Filters VIN ripple.');
+  cyl(pcbGroup, PSX+5, 11.5, 8, 4.4, 0.5, M.elecTop);
+  cyl(pcbGroup, PSX+2, 2.5, 8, 0.8, 5, M.silver); cyl(pcbGroup, PSX+8, 2.5, 8, 0.8, 5, M.silver);
+  label3d(pcbGroup, PSX+5, 9, 8, 'C1 1mF', 0.85);
+
+  box(pcbGroup, PSX+18, 3, 8, 10, 7, 4.5, M.to220, 'U3 — LM7805CT TO-220', '5V linear regulator. Input: 7-25V. Output: 5V/1.5A.');
+  box(pcbGroup, PSX+18, 6.5, 7.5, 9.5, 0.8, 1, M.to220tab);
+  [-3,0,3].forEach((z) => box(pcbGroup, PSX+18-8, 1, 8+z, 4, 1.5, 0.8, M.silver));
+  label3d(pcbGroup, PSX+18, 6, 8, 'U3 LM7805', 0.9);
+  for(let i=0;i<4;i++) for(let j=0;j<2;j++) via(pcbGroup, PSX+18+i*2, 10+j*2);
+
+  box(pcbGroup, PSX+32, 2.5, 8, 6.5, 3.5, 3.5, M.to220, 'U4 — AMS1117-3.3 SOT-223', '3.3V LDO regulator. Feeds ESP32, MPU-6050, OLED, DRV2605L. Max 800mA.');
+  box(pcbGroup, PSX+32, 4, 8, 6, 0.5, 3, M.to220tab);
+  [-1,0,1].forEach((z) => box(pcbGroup, PSX+28, 1.5, 8+z*1.5, 3, 1, 0.5, M.silver));
+  label3d(pcbGroup, PSX+32, 3, 8, 'U4 AMS1117', 0.9);
+
+  box(pcbGroup, PSX+13, 2.2, 14, 2.5, 1.5, 1.5, M.cap, 'C2 — 330nF (LM7805 IN)');
+  box(pcbGroup, PSX+24, 2.2, 14, 2.5, 1.5, 1.5, M.cap, 'C3 — 100nF (LM7805 OUT)');
+  box(pcbGroup, PSX+27, 2.2, 14, 3, 2, 2, M.cap, 'C4 — 10µF (LM7805 OUT)');
+
+  trace(pcbGroup, PSX, 22, PSX+14, 22, 2.05, 2.0, M.copTr); 
+  trace(pcbGroup, PSX+18, 8, PSX+32, 8, 2.05, 1.2, M.copTr); 
+  trace(pcbGroup, PSX+32, 8, -10, 8, 2.05, 1.0, M.copTr); 
+
+  const MCX = 2, MCZ = -5;
+
+  espMesh = box(pcbGroup, MCX, 3.8, MCZ, 38, 3.1, 18, M.chipB, 'U1 — ESP32-WROOM-32D', 'Dual-core Xtensa LX6 @ 240MHz. 4MB Flash. 520KB SRAM.');
+  box(pcbGroup, MCX, 5.5, MCZ, 36, 0.2, 16, M.silver);
+  label3d(pcbGroup, MCX, 4.5, MCZ, 'ESP32-WROOM-32D');
+  const keepout = new THREE.Mesh(new THREE.BoxGeometry(8,0.1,18), new THREE.MeshBasicMaterial({color:0xff4400,transparent:true,opacity:0.15,wireframe:false}));
+  keepout.position.set(MCX+15, 2.1, MCZ); pcbGroup.add(keepout);
+  const ko = new THREE.Mesh(new THREE.BoxGeometry(8,0.1,18), new THREE.MeshBasicMaterial({color:0xff4400,wireframe:true}));
+  ko.position.set(MCX+15, 2.1, MCZ); pcbGroup.add(ko);
+  for(let i=-8;i<=8;i+=2) {
+    box(pcbGroup, MCX-19.5, 2.05, MCZ+i, 1, 0.15, 0.8, M.gold);
+    box(pcbGroup, MCX+19.5, 2.05, MCZ+i, 1, 0.15, 0.8, M.gold);
+  }
+  for(let i=-16;i<=16;i+=2) {
+    box(pcbGroup, MCX+i, 2.05, MCZ-9, 0.8, 0.15, 1, M.gold);
+  }
+
+  ch340Mesh = box(pcbGroup, MCX-28, 2.8, MCZ+18, 6, 1.6, 5, M.chip, 'U2 — CH340C SSOP-16', 'USB to UART bridge. Enables ESP32 programming via USB-C.');
+  label3d(pcbGroup, MCX-28, 2, MCZ+18, 'CH340C');
+  for(let i=0;i<8;i++) {
+    box(pcbGroup, MCX-28+i*0.6-2, 2.0, MCZ+15.5, 0.3, 0.3, 1.2, M.gold);
+    box(pcbGroup, MCX-28+i*0.6-2, 2.0, MCZ+20.5, 0.3, 0.3, 1.2, M.gold);
+  }
+
+  box(pcbGroup, MCX-38, 2.5, MCZ+22, 9, 3, 7, M.usbC, 'J7 — USB-C 16-pin SMD', 'USB 2.0 Full Speed. Connects to PC for ESP32 programming.');
+  box(pcbGroup, MCX-38, 3.5, MCZ+22, 8.5, 0.5, 6.5, M.silver);
+  label3d(pcbGroup, MCX-38, 2.5, MCZ+22, 'USB-C', 0.9);
+
+  box(pcbGroup, MCX-22, 2.3, MCZ+20, 1.8, 1, 2.8, M.chip, 'Q1 — BC847B SOT-23');
+  box(pcbGroup, MCX-18, 2.3, MCZ+20, 1.8, 1, 2.8, M.chip, 'Q2 — BC847B SOT-23');
+  label3d(pcbGroup, MCX-20, 2, MCZ+20, 'Q1,Q2 BC847', 0.8);
+
+  box(pcbGroup, MCX-32, 2.5, MCZ-18, 6, 2.5, 6, M.silver, 'SW1 — BOOT Button (GPIO0)');
+  box(pcbGroup, MCX-32, 4, MCZ-18, 3, 1.5, 3, M.chip);
+  label3d(pcbGroup, MCX-32, 3, MCZ-18, 'BOOT', 0.85);
+
+  box(pcbGroup, MCX-22, 2.5, MCZ-18, 6, 2.5, 6, M.silver, 'SW2 — EN Reset Button');
+  box(pcbGroup, MCX-22, 4, MCZ-18, 3, 1.5, 3, M.chip);
+  label3d(pcbGroup, MCX-22, 3, MCZ-18, 'RESET', 0.85);
+
+  led0402Mesh = box(pcbGroup, MCX+5, 2.2, MCZ-18, 1, 0.5, 0.5, ledGlowMat, 'LED1 — Status LED 0402 Green (GPIO2)');
+  label3d(pcbGroup, MCX+5, 1.5, MCZ-18, 'GPIO2 LED', 0.8);
+  
+  box(pcbGroup, MCX+8, 2.2, MCZ-18, 1, 0.5, 0.5, ledGlowRed, 'LED2 — Alert LED 0402 Red', 'Flashes rapidly during critical blindspot proximity.');
+  box(pcbGroup, 42, 2.2, MCZ+20, 2, 0.5, 2, ledGlowAmb, 'STRIP — External PWM Sim', 'Visually simulates external WS2812/PWM LED strip brightness.');
+  box(pcbGroup, PSX+38, 2.2, 2, 1, 0.5, 0.5, M.led_g, 'PWR LED — 3.3V Present');
+
+  mpuMesh = box(pcbGroup, MCX+28, 2.5, MCZ-10, 4, 1.5, 4, M.chip, 'U6 — MPU-6050 QFN-24', 'IMU: 3-axis accel + gyro. I2C addr 0x68.');
+  label3d(pcbGroup, MCX+28, 2, MCZ-10, 'MPU-6050');
+  box(pcbGroup, MCX+22, 2.2, MCZ-14, 1.5, 0.5, 0.5, M.res, 'R6 — 4.7kΩ I2C SDA Pullup');
+  box(pcbGroup, MCX+22, 2.2, MCZ-12, 1.5, 0.5, 0.5, M.res, 'R7 — 4.7kΩ I2C SCL Pullup');
+
+  drvMesh = box(pcbGroup, MCX+28, 2.5, MCZ+10, 3, 1, 3, M.chip2, 'U5 — DRV2605L WSON-10', 'Haptic driver. I2C addr 0x5A.');
+  label3d(pcbGroup, MCX+28, 1.8, MCZ+10, 'DRV2605L');
+
+  for(let i=0;i<5;i++) box(pcbGroup, MCX+12+i*3, 2.2, MCZ-20, 1.5, 0.5, 0.5, M.res, `R${i+1} — 1kΩ 0402`);
+  for(let i=0;i<6;i++) box(pcbGroup, MCX-5+i*4, 2.2, MCZ+12, 1, 0.4, 0.5, M.cap, `C${i+5} — 100nF 0402`);
+
+  box(pcbGroup, MCX-15, 3.5, 27, 10, 6, 6, M.connB, 'J2 — Radar LEFT JST-PH 4-pin', 'HLK-LD2410 left radar.');
+  for(let i=0;i<4;i++) cyl(pcbGroup, MCX-17+i*3, 5, 27, 0.6, 3, M.gold);
+  label3d(pcbGroup, MCX-15, 3.5, 27, 'J2 RADAR-L');
+
+  box(pcbGroup, MCX+5, 3.5, 27, 10, 6, 6, M.connB, 'J3 — Radar RIGHT JST-PH 4-pin', 'HLK-LD2410 right radar.');
+  for(let i=0;i<4;i++) cyl(pcbGroup, MCX+3+i*3, 5, 27, 0.6, 3, M.gold);
+  label3d(pcbGroup, MCX+5, 3.5, 27, 'J3 RADAR-R');
+
+  box(pcbGroup, MCX+25, 3.5, 27, 10, 6, 6, M.connB, 'J4 — HC-SR04 Ultrasonic JST-PH 4-pin');
+  for(let i=0;i<4;i++) cyl(pcbGroup, MCX+23+i*3, 5, 27, 0.6, 3, M.gold);
+  label3d(pcbGroup, MCX+25, 3.5, 27, 'J4 US-SR04');
+
+  box(pcbGroup, 47, 3.5, MCZ-15, 6, 5, 6, M.connB, 'J5 — Haptic LEFT JST 2-pin');
+  label3d(pcbGroup, 47, 3, MCZ-15, 'J5 HAP-L', 0.85);
+
+  box(pcbGroup, 47, 3.5, MCZ+5, 6, 5, 6, M.connB, 'J6 — Haptic RIGHT JST 2-pin');
+  label3d(pcbGroup, 47, 3, MCZ+5, 'J6 HAP-R', 0.85);
+
+  box(pcbGroup, 47, 3.5, MCZ+20, 8, 5, 7, M.connR, 'J8 — LED Strip JST-SM 3-pin');
+  label3d(pcbGroup, 47, 3, MCZ+20, 'J8 LED-STR', 0.85);
+
+  box(pcbGroup, MCX+10, 3.5, -28, 8, 5, 6, M.connW, 'J9 — SSD1306 OLED JST 4-pin');
+  label3d(pcbGroup, MCX+10, 3, -28, 'J9 OLED');
+
+  cyl(pcbGroup, MCX+38, 4.5, MCZ-5, 4.5, 7, M.chip, 'BZ1 — Active Buzzer', '5V active buzzer. GPIO27 drives NPN transistor (BC817).');
+  cyl(pcbGroup, MCX+38, 8.1, MCZ-5, 4.4, 0.3, M.chip);
+  cyl(pcbGroup, MCX+38, 8.3, MCZ-5, 1, 0.4, new THREE.MeshBasicMaterial({color:0x111111}));
+  label3d(pcbGroup, MCX+38, 5.5, MCZ-5, 'BZ1 BUZZ');
+
+  box(pcbGroup, MCX+32, 2.4, MCZ-5, 1.8, 1, 2.8, M.chip, 'Q3 — BC817 SOT-23');
+  label3d(pcbGroup, MCX+32, 2, MCZ-5, 'Q3 NPN', 0.8);
+
+  trace(pcbGroup, MCX-19, MCZ+9, MCX-19, 27, 2.04, 0.4, M.copTr);
+  trace(pcbGroup, MCX-17, MCZ+9, MCX-17, 27, 2.04, 0.4, M.copTr);
+  trace(pcbGroup, MCX-5, MCZ+9, MCX-5, 27, 2.04, 0.4, M.copTr);
+  trace(pcbGroup, MCX-3, MCZ+9, MCX-3, 27, 2.04, 0.4, M.copTr);
+  trace(pcbGroup, MCX+9, MCZ, MCX+22, MCZ, 2.04, 0.4, M.copTr);
+  trace(pcbGroup, MCX+9, MCZ+2, MCX+22, MCZ+2, 2.04, 0.4, M.copTr);
+  via(pcbGroup, MCX+22, MCZ); via(pcbGroup, MCX+22, MCZ+2);
+  trace(pcbGroup, MCX-38, MCZ+22, MCX-28, MCZ+18, 2.04, 0.3, M.copTr);
+  trace(pcbGroup, MCX-25, MCZ+16, MCX-19, MCZ+9, 2.04, 0.3, M.copTr);
+  trace(pcbGroup, PSX+38, 8, MCX-15, 8, 2.05, 0.9, M.copTr);
+  trace(pcbGroup, MCX-15, 8, MCX-15, 27, 2.05, 0.9, M.copTr);
+  trace(pcbGroup, MCX+9, MCZ+8, 47, MCZ+20, 2.04, 0.35, M.copTr);
+  trace(pcbGroup, MCX+9, MCZ+6, MCX+28, MCZ+10, 2.04, 0.35, M.copTr);
+  trace(pcbGroup, MCX+9, MCZ-3, MCX+32, MCZ-5, 2.04, 0.35, M.copTr);
+
+  radarLightL = new THREE.PointLight(0x00aaff, 0, 25);
+  radarLightL.position.set(MCX-15, 10, MCZ+15); scene.add(radarLightL);
+  radarLightR = new THREE.PointLight(0x00aaff, 0, 25);
+  radarLightR.position.set(MCX+5, 10, MCZ+15); scene.add(radarLightR);
+  buzzerLight = new THREE.PointLight(0xff4400, 0, 20);
+  buzzerLight.position.set(MCX+38, 10, MCZ-5); scene.add(buzzerLight);
+  statusLedLight = new THREE.PointLight(0x00ff88, 0, 12);
+  statusLedLight.position.set(MCX+5, 6, MCZ-18); scene.add(statusLedLight);
+}
+
+buildPCB();
+
+// ═══════════════════════════════════════════════════════
+//  TOOLTIP
+// ═══════════════════════════════════════════════════════
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+function onMouseMove(e) {
+  mouse.x = (e.clientX / window.innerWidth)*2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight)*2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(componentMeshes.map(c=>c.mesh));
+  const tt = document.getElementById('tooltip');
+  if(hits.length) {
+    const c = componentMeshes.find(c=>c.mesh===hits[0].object);
+    if(c && c.name) {
+      tt.style.display='block';
+      tt.style.left = (e.clientX+14)+'px';
+      tt.style.top = (e.clientY-20)+'px';
+      tt.innerHTML = `<div class="tt-name">${c.name}</div><div style="color:var(--text);font-size:9px;line-height:1.6;max-width:200px">${c.desc||''}</div>`;
+    }
+  } else tt.style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════
+//  BOM TABLE
+// ═══════════════════════════════════════════════════════
+let bomTotal = 0;
+BOM.forEach(b => {
+  const tr = document.createElement('tr');
+  const lineTotal = b.cost * b.qty;
+  bomTotal += lineTotal;
+  tr.innerHTML = `<td>${b.ref}</td><td style="max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.part}</td><td class="lcsc">${b.lcsc}</td><td>${b.qty}</td><td class="price">₹${lineTotal}</td>`;
+  document.getElementById('bom-body').appendChild(tr);
+});
+document.getElementById('bom-total').textContent = `₹ ${bomTotal}`;
+
+// ═══════════════════════════════════════════════════════
+//  SCHEMATIC CANVAS
+// ═══════════════════════════════════════════════════════
+function drawSchematic() {
+  const cv = document.getElementById('sch-canvas');
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#050a0e'; cx.fillRect(0,0,1400,900);
+
+  const FONT = '11px JetBrains Mono, monospace';
+  const BOLD = 'bold 12px JetBrains Mono, monospace';
+  const HEAD = 'bold 14px Rajdhani, sans-serif';
+
+  function line(x1,y1,x2,y2,col='#1a3040',w=1) {
+    cx.beginPath(); cx.strokeStyle=col; cx.lineWidth=w;
+    cx.moveTo(x1,y1); cx.lineTo(x2,y2); cx.stroke();
+  }
+  function rect(x,y,w,h,col='#0a1520',stroke='#1a3040') {
+    cx.fillStyle=col; cx.fillRect(x,y,w,h);
+    cx.strokeStyle=stroke; cx.lineWidth=1; cx.strokeRect(x,y,w,h);
+  }
+  function text(t,x,y,col='#4a7a9b',font=FONT) {
+    cx.fillStyle=col; cx.font=font; cx.fillText(t,x,y);
+  }
+  function compBox(x,y,w,h,label,sub,col='#0a1520') {
+    rect(x,y,w,h,col,'#1a3040');
+    text(label,x+4,y+14,'#00d4ff',BOLD);
+    if(sub) text(sub,x+4,y+28,'#4a7a9b',FONT);
+  }
+  function netLabel(x,y,net,dir='r') {
+    const tw = cx.measureText(net).width;
+    cx.fillStyle='#1a3040';
+    if(dir==='r') cx.fillRect(x,y-10,tw+8,14);
+    cx.fillStyle='#00d4ff'; cx.font=FONT;
+    cx.fillText(net, dir==='r'?x+4:x-tw-4, y);
+  }
+
+  rect(0,0,1400,900,'#050a0e','#1a3040');
+  line(0,860,1400,860,'#1a3040',1);
+  text('BSD-MOTO v1.0 — SCHEMATIC', 20, 885, '#00d4ff', 'bold 16px Rajdhani, sans-serif');
+  text('ESP32-WROOM-32D · 100×60mm FR4 · JLCPCB', 320, 885, '#4a7a9b', FONT);
+  text('REV: 1.0', 1300, 885, '#4a7a9b', FONT);
+  line(0,30,1400,30,'#0a1520',1);
+  text('BSD-MOTO PCB SCHEMATIC — Full Net List', 500, 20, '#60a5fa', HEAD);
+
+  compBox(20,50,180,200,'POWER SUPPLY','LM7805 + AMS1117','#070e14');
+  text('VIN (7-25V)',24,80,'#ffaa00',FONT);
+  text('F1: 10A Fuse',24,96,'#c8e0ed',FONT);
+  text('D1: P6KE15A TVS',24,112,'#c8e0ed',FONT);
+  text('C1: 1000µF/25V',24,128,'#c8e0ed',FONT);
+  text('U3: LM7805CT',24,144,'#00ff88',FONT); text('→ +5V',130,144,'#00ff88',FONT);
+  text(' IN: 330nF',24,158,'#4a7a9b',FONT); text('OUT: 100nF+10µF',24,172,'#4a7a9b',FONT);
+  text('U4: AMS1117-3.3',24,192,'#00ff88',FONT); text('→ +3.3V',130,192,'#00ff88',FONT);
+  text(' IN: 10µF  OUT: 10µF',24,206,'#4a7a9b',FONT);
+  text('J1: DC Barrel Jack',24,230,'#ffaa00',FONT);
+  line(200,115,250,115,'#ffaa00',2); netLabel(250,119,'VIN');
+  line(200,144,250,144,'#00ff88',2); netLabel(250,148,'+5V');
+  line(200,192,250,192,'#00d4ff',2); netLabel(250,196,'+3.3V');
+
+  compBox(250,40,300,400,'U1 — ESP32-WROOM-32D','Dual-core 240MHz, 4MB Flash','#070e14');
+  const pins = [
+    ['GPIO0 (BOOT)','GPIO2 (LED)','GPIO4 (RX2)','GPIO5 (TX2)','GPIO13 (TRIG)','GPIO14 (ECHO)',
+     'GPIO16 (RX1)','GPIO17 (TX1)','GPIO21 (SDA)','GPIO22 (SCL)','GPIO25 (LED-STR)',
+     'GPIO26 (DRV-EN)','GPIO27 (BUZZ)','VCC 3.3V','GND','USB-D+','USB-D-']
+  ][0];
+  pins.forEach((p,i) => {
+    const y = 80+i*20;
+    text(p, 258, y, i<13 ? '#c8e0ed' : '#00ff88', FONT);
+    line(540,y-4,570,y-4,i<13?'#1a3040':'#00ff88',1);
+  });
+
+  compBox(250,470,150,120,'U2 — CH340C','USB→UART Bridge','#070e14');
+  text('D+/D- ← USB-C',258,495,'#4a7a9b',FONT);
+  text('TXD → ESP32 RX',258,511,'#c8e0ed',FONT);
+  text('RXD ← ESP32 TX',258,527,'#c8e0ed',FONT);
+  text('DTR → Q1 → GPIO0',258,543,'#ffaa00',FONT);
+  text('RTS → Q2 → EN',258,559,'#ffaa00',FONT);
+  compBox(50,470,120,60,'J7 — USB-C','16-pin SMD','#070e14');
+  line(170,500,250,495,'#00d4ff',1);
+
+  compBox(600,40,200,100,'J2 — RADAR LEFT','HLK-LD2410 UART1','#070e14');
+  text('Pin1: GND',608,70,'#4a7a9b',FONT); text('Pin2: +5V',608,86,'#00ff88',FONT);
+  text('Pin3: TX→GPIO16',608,102,'#c8e0ed',FONT); text('Pin4: RX←GPIO17',608,118,'#ffaa00',FONT);
+  line(570,76,600,76,'#00d4ff',1.5); line(570,96,600,96,'#00d4ff',1.5);
+
+  compBox(600,160,200,100,'J3 — RADAR RIGHT','HLK-LD2410 UART2','#070e14');
+  text('Pin1: GND',608,190,'#4a7a9b',FONT); text('Pin2: +5V',608,206,'#00ff88',FONT);
+  text('Pin3: TX→GPIO4',608,222,'#c8e0ed',FONT); text('Pin4: RX←GPIO5',608,238,'#ffaa00',FONT);
+  line(570,116,600,196,'#00d4ff',1.5); line(570,136,600,216,'#00d4ff',1.5);
+
+  compBox(600,280,200,100,'J4 — HC-SR04','Ultrasonic UART','#070e14');
+  text('TRIG←GPIO13',608,310,'#c8e0ed',FONT); text('ECHO→GPIO14',608,326,'#ffaa00',FONT);
+  text('+5V / GND',608,342,'#00ff88',FONT);
+  line(570,156,600,316,'#00d4ff',1.5);
+
+  line(570,176,900,176,'#60a5fa',2);
+  line(570,196,900,196,'#60a5fa',2);
+  netLabel(900,180,'SDA','l'); netLabel(900,200,'SCL','l');
+
+  compBox(820,40,180,100,'U6 — MPU-6050','3-axis IMU I²C 0x68','#070e14');
+  text('SDA=GPIO21',828,70,'#60a5fa',FONT); text('SCL=GPIO22',828,86,'#60a5fa',FONT);
+  text('R6,R7: 4.7kΩ pull-ups',828,102,'#4a7a9b',FONT); text('VCC: 3.3V',828,118,'#00ff88',FONT);
+  line(820,76,900,176,'#60a5fa',1);
+
+  compBox(820,160,180,100,'U5 — DRV2605L','Haptic I²C 0x5A','#070e14');
+  text('SDA/SCL shared',828,190,'#60a5fa',FONT); text('EN=GPIO26',828,206,'#c8e0ed',FONT);
+  text('OUT1→J5 Haptic-L',828,222,'#ffaa00',FONT); text('OUT2→J6 Haptic-R',828,238,'#ffaa00',FONT);
+  line(820,196,900,196,'#60a5fa',1);
+
+  compBox(820,280,180,80,'J9 — SSD1306','OLED 128×64 0x3C','#070e14');
+  text('SDA/SCL shared',828,310,'#60a5fa',FONT); text('VCC: 3.3V',828,326,'#00ff88',FONT);
+  text('RES=GPIO27 (opt)',828,342,'#c8e0ed',FONT);
+
+  compBox(820,380,180,80,'BZ1 + Q3','Active Buzzer + BC817','#070e14');
+  text('GPIO27→1kΩ→Base',828,410,'#c8e0ed',FONT);
+  text('Collector→BZ1+',828,426,'#ffaa00',FONT); text('VCC: 5V',828,442,'#00ff88',FONT);
+  line(570,256,820,416,'#c8e0ed',1);
+
+  compBox(820,480,180,60,'J8 — LED Strip','WS2812B JST-SM','#070e14');
+  text('GPIO25→DATA',828,510,'#c8e0ed',FONT); text('+5V 500mA fused',828,526,'#00ff88',FONT);
+  line(570,236,820,500,'#c8e0ed',1);
+
+  line(600,860,1400,860,'#1a3040',1);
+  text('GND (common, Cu fill both layers)', 20, 840, '#4a7a9b', FONT);
+
+  ['+5V','SDA','SCL','UART1-RX','UART1-TX','UART2-RX','UART2-TX','TRIG','ECHO'].forEach((net,i) => {
+    text(net, 1050+Math.floor(i/5)*150, 50+(i%5)*20, '#1a3040', FONT);
+  });
+
+  rect(1050,100,320,200,'#070e14','#1a3040');
+  text('DESIGN RULES', 1060,120,'#00d4ff',HEAD);
+  [
+    'Signal traces: 0.2mm min / 0.2mm clr',
+    'Power (5V/GND): 0.8mm width',
+    'VIN traces: 1.5mm width',
+    'GND fill: both layers (Cu)',
+    'Vias: 0.6mm drill / 1.2mm pad',
+    'Keepout: under ESP32 antenna',
+    'Board: 100×60mm, FR4 1.6mm',
+    'Finish: HASL-LF',
+    'Mounting: 4× M3 corners',
+    '2-layer, impedance 50Ω (RF n/a)',
+  ].forEach((r,i) => text(r, 1060, 140+i*17, '#c8e0ed', FONT));
+}
+
+document.getElementById('btn-view-sch').addEventListener('click', () => {
+  document.getElementById('schematic').classList.add('show');
+  drawSchematic();
+});
+
+// ═══════════════════════════════════════════════════════
+//  GERBER EXPORT SIMULATION
+// ═══════════════════════════════════════════════════════
+document.getElementById('btn-gerber').addEventListener('click', () => {
+  if(!S.pwr) {alert('Turn on ignition to run DRC first.'); return;}
+  document.getElementById('gerber-modal').classList.add('show');
+  const log = document.getElementById('gerber-log');
+  log.innerHTML = '';
+  const steps = [
+    '[INFO] Starting DRC check...',
+    '[DRC ] Checking clearances (min 0.2mm)... PASS',
+    '[DRC ] Checking min trace width (0.2mm)... PASS',
+    '[DRC ] Power trace width (5V: 0.8mm, VIN: 1.5mm)... PASS',
+    '[DRC ] Via drill/pad (0.6/1.2mm)... PASS',
+    '[DRC ] ESP32 antenna keepout... PASS (no copper)',
+    '[DRC ] Fuse holder pad size... PASS',
+    '[DRC ] USB-C footprint courtyard... PASS',
+    '[DRC ] SMD/THT placement check... PASS',
+    '[DRC ] Unconnected nets: 0... PASS',
+    '[DRC ] Silkscreen overlap check... PASS',
+    '────────────────────────────────────',
+    '[DRC ] Total violations: 0 ✓',
+    '────────────────────────────────────',
+    '[GEN ] Generating F.Cu.gbr (Front Copper)...',
+    '[GEN ] Generating B.Cu.gbr (Back Copper / GND fill)...',
+    '[GEN ] Generating F.SilkS.gbr (Front Silkscreen)...',
+    '[GEN ] Generating B.SilkS.gbr (Back Silkscreen)...',
+    '[GEN ] Generating F.Mask.gbr (Front Soldermask)...',
+    '[GEN ] Generating B.Mask.gbr (Back Soldermask)...',
+    '[GEN ] Generating Edge.Cuts.gbr (Board Outline)...',
+    '[GEN ] Generating drill.drl (Excellon Format)...',
+    '[GEN ] Generating BOM-LCSC.csv...',
+    '[GEN ] Generating CPL.csv (Centroid for SMT)...',
+    '[PKG ] Compressing: BSD-Moto-v1.0-JLCPCB.zip',
+    '[PKG ] File size: 284 KB',
+    '[OK  ] All Gerbers generated. Ready for JLCPCB upload.',
+    '[OK  ] JLCPCB config: 2L / FR4 / 1.6mm / HASL-LF / Green / 5pcs',
+    '[OK  ] Estimated PCB cost: $4.00 (5pcs) + shipping',
+  ];
+  let i = 0;
+  function tick() {
+    if(i>=steps.length) {
+      document.getElementById('drc-status').textContent = 'DRC: 0 errors ✓';
+      document.getElementById('drc-status').style.color = 'var(--green)';
+      document.getElementById('drc-report').innerHTML = steps.filter(s=>s.includes('[DRC ]')||s.includes('[OK  ]')).map(s=>
+        `<div style="color:${s.includes('PASS')||s.includes('[OK  ]')?'var(--green)':'var(--text)'}">${s}</div>`
+      ).join('');
+      return;
+    }
+    const div = document.createElement('div');
+    const s = steps[i];
+    div.style.color = s.includes('[OK  ]')?'#00ff88':s.includes('[DRC ]')&&s.includes('PASS')?'#00d4ff':s.includes('─')?'#1a3040':'#4a7a9b';
+    div.textContent = s;
+    log.appendChild(div); log.scrollTop = log.scrollHeight;
+    i++; setTimeout(tick, 80);
+  }
+  tick();
+});
+
+document.getElementById('btn-dl-gerber').addEventListener('click', () => {
+  const content = `G04 BSD-Moto v1.0 Gerber — F.Cu*\nG04 Generated for JLCPCB*\n%FSLAX46Y46*%\n%MOMM*%\n%LPD*%\nG01*\nX0Y0D02*\nX100000Y60000D01*\nM02*`;
+  const blob = new Blob([content], {type:'text/plain'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'BSD-Moto-v1.0-JLCPCB.zip'; a.click();
+});
+
+// ═══════════════════════════════════════════════════════
+//  OSCILLOSCOPE (HC-SR04 echo pulse)
+// ═══════════════════════════════════════════════════════
+const scope = document.getElementById('scope');
+const scopeCtx = scope.getContext('2d');
+let scopeData = new Array(scope.width).fill(0);
+let scopeIdx = 0;
+
+function updateScope() {
+  if(!S.pwr) { scopeCtx.fillStyle='#030810'; scopeCtx.fillRect(0,0,scope.width,scope.height); return; }
+  const us = parseFloat(document.getElementById('sl-us').value);
+  const pulseUs = 2 * us/100 * 1e6 / 343;
+  const pxPerMs = scope.width / 30;
+  const period = 60;
+  const pulseWidthPx = (pulseUs/1000) * pxPerMs;
+  scopeIdx = (scopeIdx+1) % period;
+  const inPulse = scopeIdx > 5 && scopeIdx < 5 + pulseWidthPx/pxPerMs;
+  scopeData.push(inPulse ? 55 : 10);
+  if(scopeData.length > scope.width) scopeData.shift();
+
+  scopeCtx.fillStyle='#030810'; scopeCtx.fillRect(0,0,scope.width,scope.height);
+  scopeCtx.strokeStyle='#0a1e2a'; scopeCtx.lineWidth=1;
+  for(let x=0;x<scope.width;x+=scope.width/6) { scopeCtx.beginPath(); scopeCtx.moveTo(x,0); scopeCtx.lineTo(x,scope.height); scopeCtx.stroke(); }
+  for(let y=0;y<scope.height;y+=scope.height/3) { scopeCtx.beginPath(); scopeCtx.moveTo(0,y); scopeCtx.lineTo(scope.width,y); scopeCtx.stroke(); }
+  
+  scopeCtx.strokeStyle='#00ff88'; scopeCtx.lineWidth=1.5; scopeCtx.beginPath();
+  scopeData.forEach((v,i) => { const y = scope.height - v; i===0?scopeCtx.moveTo(i,y):scopeCtx.lineTo(i,y); });
+  scopeCtx.stroke();
+  
+  scopeCtx.fillStyle='#4a7a9b'; scopeCtx.font='8px JetBrains Mono'; 
+  scopeCtx.fillText('ECHO GPIO14',2,10); scopeCtx.fillText(`${(pulseUs/1000).toFixed(2)}ms`,scope.width-60,10);
+}
+
+// ═══════════════════════════════════════════════════════
+//  IMU CANVAS
+// ═══════════════════════════════════════════════════════
+const imuCv = document.getElementById('imu-canvas');
+const imuCtx = imuCv.getContext('2d');
+
+function drawIMU() {
+  imuCtx.fillStyle='#030810'; imuCtx.fillRect(0,0,200,80);
+  if(!S.pwr) return;
+  const cx=100, cy=40, r=30;
+  imuCtx.beginPath(); imuCtx.arc(cx,cy,r,0,Math.PI*2); imuCtx.strokeStyle='#1a3040'; imuCtx.lineWidth=1; imuCtx.stroke();
+  const roll = S.imuRoll * Math.PI/180;
+  const pitchPx = S.imuPitch * 0.5;
+  imuCtx.save(); imuCtx.translate(cx, cy+pitchPx); imuCtx.rotate(roll);
+  imuCtx.beginPath(); imuCtx.moveTo(-r,0); imuCtx.lineTo(r,0);
+  imuCtx.strokeStyle='#00d4ff'; imuCtx.lineWidth=2; imuCtx.stroke();
+  imuCtx.restore();
+  imuCtx.beginPath(); imuCtx.moveTo(cx-8,cy); imuCtx.lineTo(cx+8,cy); imuCtx.moveTo(cx,cy-8); imuCtx.lineTo(cx,cy+8);
+  imuCtx.strokeStyle='#ff6b00'; imuCtx.lineWidth=1.5; imuCtx.stroke();
+  imuCtx.fillStyle='#4a7a9b'; imuCtx.font='8px JetBrains Mono';
+  imuCtx.fillText(`R:${S.imuRoll.toFixed(1)}°`,4,12);
+  imuCtx.fillText(`P:${S.imuPitch.toFixed(1)}°`,4,24);
+  const bars = [{v:S.imuAx/20,lbl:'X'},{v:S.imuAy/20,lbl:'Y'},{v:S.imuAz/20,lbl:'Z'}];
+  bars.forEach((b,i) => {
+    const bx = 145+i*18, bh = Math.abs(b.v)*30;
+    imuCtx.fillStyle='#1a3040'; imuCtx.fillRect(bx,10,12,60);
+    imuCtx.fillStyle = i===2?'#00ff88':'#00d4ff'; imuCtx.fillRect(bx,40-bh/2,12,bh);
+    imuCtx.fillStyle='#4a7a9b'; imuCtx.font='8px JetBrains Mono';
+    imuCtx.fillText(b.lbl,bx+4,76);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  OLED CANVAS (SSD1306 128×64 simulation)
+// ═══════════════════════════════════════════════════════
+const oledCv = document.getElementById('oled-canvas');
+const oledCtx = oledCv.getContext('2d');
+
+function drawOLED() {
+  oledCtx.fillStyle='#000'; oledCtx.fillRect(0,0,128,64);
+  if(!S.pwr) return;
+  oledCtx.fillStyle='#fff'; oledCtx.font='bold 8px monospace';
+  oledCtx.fillText('BSD-MOTO v1.0',2,10);
+  oledCtx.fillStyle='#aaa'; oledCtx.font='7px monospace';
+  const la = S.tgtL ? (S.alertLevel===2?'CRIT':'WARN') : 'CLEAR';
+  const ra = S.tgtR ? (S.alertLevel===2?'CRIT':'WARN') : 'CLEAR';
+  oledCtx.fillStyle = la==='CRIT'?'#fff':la==='WARN'?'#aaa':'#555';
+  oledCtx.fillText(`L: ${la} ${S.distL.toFixed(1)}m`,2,22);
+  oledCtx.fillStyle = ra==='CRIT'?'#fff':ra==='WARN'?'#aaa':'#555';
+  oledCtx.fillText(`R: ${ra} ${S.distR.toFixed(1)}m`,2,32);
+  const ttcDisp = S.ttcL<S.ttcR ? S.ttcL : S.ttcR;
+  oledCtx.fillStyle='#fff'; oledCtx.font='bold 7px monospace';
+  oledCtx.fillText(`TTC: ${ttcDisp<99?ttcDisp.toFixed(1)+'s':'--'}`, 2, 44);
+  oledCtx.fillText(`US: ${S.usDist}cm`, 2, 54);
+  oledCtx.fillStyle = S.alertLevel===2?'#fff':S.alertLevel===1?'#aaa':'#333';
+  oledCtx.fillRect(80, 56, 46, 8);
+  oledCtx.fillStyle='#000'; oledCtx.font='6px monospace';
+  const statusStr = S.alertLevel===2?'!! ALERT !!':S.alertLevel===1?'WARNING':'SCANNING';
+  oledCtx.fillText(statusStr, 82, 63);
+  if(S.progMode) {
+    oledCtx.fillStyle='#fff'; oledCtx.font='7px monospace';
+    oledCtx.fillText('USB PROG', 80, 10);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  HAPTIC WAVEFORM CANVAS
+// ═══════════════════════════════════════════════════════
+const hapCv = document.getElementById('haptic-canvas');
+const hapCtx = hapCv.getContext('2d');
+let hapWave = new Array(260).fill(0);
+
+function drawHaptic() {
+  hapCtx.fillStyle='#030810'; hapCtx.fillRect(0,0,260,40);
+  hapCtx.strokeStyle='#1a3040'; hapCtx.lineWidth=1;
+  hapCtx.beginPath(); hapCtx.moveTo(0,20); hapCtx.lineTo(260,20); hapCtx.stroke();
+  hapCtx.strokeStyle = S.drvActive?'#ffaa00':'#1a3040'; hapCtx.lineWidth=1.5; hapCtx.beginPath();
+  hapWave.forEach((v,i) => { const y = 20-v*16; i===0?hapCtx.moveTo(i,y):hapCtx.lineTo(i,y); });
+  hapCtx.stroke();
+  hapCtx.fillStyle='#4a7a9b'; hapCtx.font='8px JetBrains Mono';
+  hapCtx.fillText('DRV2605L OUT', 2, 10);
+  if(S.drvActive) { hapCtx.fillStyle='#ffaa00'; hapCtx.fillText(`CH${S.drvSide||'L'} ACTIVE`, 180, 10); }
+}
+
+// ═══════════════════════════════════════════════════════
+//  UART LOG
+// ═══════════════════════════════════════════════════════
+let uartTimer = 0;
+function appendUART(text) {
+  const log = document.getElementById('uart-log');
+  const d = document.createElement('div');
+  d.className = 'line-new';
+  const ts = (Date.now()%100000).toString().padStart(5,'0');
+  d.textContent = `[${ts}] ${text}`;
+  log.appendChild(d);
+  const lines = log.querySelectorAll('.line-new');
+  lines.forEach((l,i) => { if(i < lines.length-1) l.className='line-old'; });
+  while(log.children.length > 12) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+
+function makeLD2410Frame(dist_cm, energy, state) {
+  const dH = Math.floor(dist_cm/256), dL = dist_cm%256;
+  const cs = (state+dH+dL+energy) & 0xFF;
+  return `AA FF 03 00 ${state.toString(16).padStart(2,'0').toUpperCase()} ${dH.toString(16).padStart(2,'0').toUpperCase()} ${dL.toString(16).padStart(2,'0').toUpperCase()} ${energy.toString(16).padStart(2,'0').toUpperCase()} ${cs.toString(16).padStart(2,'0').toUpperCase()} 55`;
+}
+
+// Helper to manually trigger slider UI updates from live physics loops
+function updateSliderUI(id, val, lblId, formatter) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.value = val;
+  document.getElementById(lblId).textContent = formatter(val);
+  const pct = (val - el.min)/(el.max - el.min)*100;
+  el.style.setProperty('--val', pct+'%');
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN UI CONTROLS SETUP
+// ═══════════════════════════════════════════════════════
+function setupControls() {
+  const tog = id => document.getElementById(id);
+
+  tog('tog-pwr').addEventListener('change', e => {
+    S.pwr = e.target.checked;
+    const dis = !S.pwr;
+    ['btn-tgt-l','btn-tgt-r','sl-us','sl-led-br','sl-dl','sl-vl','sl-dr','sl-vr','tog-audio'].forEach(id => {
+      const el = document.getElementById(id);
+      if(el) el.disabled = dis;
+    });
+    if(!S.pwr) {
+      S.tgtL = S.tgtR = false;
+      tog('btn-tgt-l').classList.remove('active');
+      tog('btn-tgt-r').classList.remove('active');
+      appendUART('--- System POWER OFF ---');
+    } else {
+      S.lastTime = Date.now(); // reset integration time
+      appendUART('--- System BOOT ---');
+      appendUART('ESP32 init: OK');
+      appendUART('LM7805: 5.01V OK');
+      appendUART('AMS1117: 3.30V OK');
+      appendUART('MPU-6050: ACK 0x68 OK');
+      appendUART('DRV2605L: ACK 0x5A OK');
+      appendUART('SSD1306: ACK 0x3C OK');
+      appendUART('HLK-LD2410 L: UART1 BAUD 256000');
+      appendUART('HLK-LD2410 R: UART2 BAUD 256000');
+    }
+    document.getElementById('drc-status').textContent = S.pwr ? 'DRC: ready' : 'DRC: --';
+  });
+
+  tog('tog-prog').addEventListener('change', e => {
+    S.progMode = e.target.checked;
+    if(S.progMode) appendUART('USB-C: CH340C enumerated COM3');
+    else appendUART('USB-C: disconnected');
+  });
+
+  tog('tog-audio').addEventListener('change', e => { S.audioOn = e.target.checked; });
+
+  tog('btn-tgt-l').addEventListener('click', () => {
+    if(!S.pwr) return;
+    S.tgtL = !S.tgtL;
+    tog('btn-tgt-l').classList.toggle('active', S.tgtL);
+    appendUART(`UART1 (L): ${S.tgtL?'target DETECTED':'target CLEARED'}`);
+  });
+  tog('btn-tgt-r').addEventListener('click', () => {
+    if(!S.pwr) return;
+    S.tgtR = !S.tgtR;
+    tog('btn-tgt-r').classList.toggle('active', S.tgtR);
+    appendUART(`UART2 (R): ${S.tgtR?'target DETECTED':'target CLEARED'}`);
+  });
+
+  tog('btn-boot').addEventListener('pointerdown', () => { S.bootPressed = true; appendUART('GPIO0 LOW → bootloader'); });
+  tog('btn-boot').addEventListener('pointerup', () => { S.bootPressed = false; });
+  tog('btn-en').addEventListener('click', () => {
+    if(!S.pwr) return;
+    appendUART('EN=LOW → RESET');
+    setTimeout(() => appendUART('ESP32 restart complete'), 800);
+  });
+
+  function sliderSetup(id, key, lbl, fmt) {
+    const el = tog(id);
+    if(!el) return;
+    el.addEventListener('input', e => {
+      S[key] = parseFloat(e.target.value);
+      tog(lbl).textContent = fmt(S[key]);
+      const pct = (e.target.value - e.target.min)/(e.target.max - e.target.min)*100;
+      el.style.setProperty('--val', pct+'%');
+    });
+    const pct = (el.value - el.min)/(el.max - el.min)*100;
+    el.style.setProperty('--val', pct+'%');
+  }
+  sliderSetup('sl-us','usDist','us-dist-lbl', v=>`${v} cm`);
+  sliderSetup('sl-dl','distL','sl-dl-val', v=>`${v.toFixed(1)} m`);
+  sliderSetup('sl-vl','speedL','sl-vl-val', v=>`${v} km/h`);
+  sliderSetup('sl-dr','distR','sl-dr-val', v=>`${v.toFixed(1)} m`);
+  sliderSetup('sl-vr','speedR','sl-vr-val', v=>`${v} km/h`);
+  sliderSetup('sl-led-br','ledBr','led-br-val', v=>`${Math.round(v)}%`);
+
+  tog('btn-reset-cam').addEventListener('click', () => {
+    camera.position.set(0,180,130); orbitCtrl.target.set(0,0,0);
+  });
+}
+setupControls();
+
+function setLed(id, state) { 
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.className = 'led led-'+state;
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN SIMULATION LOOP - LIVE KINEMATICS & THERMODYNAMICS
+// ═══════════════════════════════════════════════════════
+let lastUartL = 0, lastUartR = 0, lastImuUpdate = 0, lastHapUpdate = 0;
+let flashToggle = false, flashTick = 0;
+let imuNoise = {ax:0, ay:0, az:0, gx:0, gy:0, gz:0};
+
+function simLoop() {
+  requestAnimationFrame(simLoop);
+  orbitCtrl.update();
+  
+  const now = Date.now();
+  if (!S.lastTime) S.lastTime = now;
+  const dt = (now - S.lastTime) / 1000; // Delta time in seconds
+  S.lastTime = now;
+  const tSec = now * 0.001;
+
+  if(S.pwr && dt < 1.0) { // Limit dt to prevent huge jumps if tab was inactive
+    
+    // ─ Live Radar Kinematics (Distance Integration) ─
+    if(S.tgtL) {
+      S.distL -= (S.speedL / 3.6) * dt; // speed (km/h) to m/s
+      if(S.distL <= 0.5) S.distL = 20.0; // Target passed, loop a new one
+      if(S.distL > 20) S.distL = 20.0;
+      updateSliderUI('sl-dl', S.distL, 'sl-dl-val', v=>`${v.toFixed(1)} m`);
+    }
+    if(S.tgtR) {
+      S.distR -= (S.speedR / 3.6) * dt;
+      if(S.distR <= 0.5) S.distR = 20.0;
+      if(S.distR > 20) S.distR = 20.0;
+      updateSliderUI('sl-dr', S.distR, 'sl-dr-val', v=>`${v.toFixed(1)} m`);
+    }
+
+    // ─ Current draw calc (with live jitter noise) ─
+    let currTarget = 200; // ESP32 base
+    if(S.tgtL) currTarget += 40; 
+    if(S.tgtR) currTarget += 40;
+    currTarget += 30; // MPU-6050
+    currTarget += 20; // DRV2605L standby
+    currTarget += 15; // SSD1306
+    currTarget += S.ledBr * 5; // LED strip
+    if(S.alertLevel === 2) currTarget += 150; // Buzzer + haptics
+    
+    // Add realistic sensor/processing noise to power line
+    S.current = currTarget + (Math.random() - 0.5) * 15; 
+    const pct = Math.min(S.current/2000*100, 100);
+    document.getElementById('curr-bar').style.width = pct+'%';
+    document.getElementById('curr-bar').style.background = pct>80?'var(--red)':pct>60?'var(--amber)':'var(--green)';
+    document.getElementById('curr-val').textContent = `${Math.round(S.current)} mA / 2000 mA`;
+
+    // ─ Live Thermodynamics (LM7805 Heatsink) ─
+    // The regulator naturally targets an equilibrium temp based on total current load.
+    const targetRegT = 25 + (currTarget / 1000) * 45; 
+    // Low-pass thermal filter simulating FR4/Heatsink mass
+    S.regTemp += (targetRegT - S.regTemp) * dt * 0.08; 
+    document.getElementById('reg-temp').textContent = `${S.regTemp.toFixed(1)}°C`;
+    document.getElementById('reg-temp').className = 'val ' + (S.regTemp > 80 ? 'val-red' : S.regTemp > 60 ? 'val-amb' : '');
+
+    // ─ TTC Accurate Math ─
+    // Only compute TTC if target is actively closing in (speed > 0). If negative, it is pulling away (safe).
+    S.ttcL = (S.tgtL && S.speedL > 0) ? S.distL / (S.speedL / 3.6) : 999;
+    S.ttcR = (S.tgtR && S.speedR > 0) ? S.distR / (S.speedR / 3.6) : 999;
+    const minTTC = Math.min(S.ttcL, S.ttcR);
+
+    // ─ Alert Level Logic ─
+    if(!S.tgtL && !S.tgtR) {
+      S.alertLevel = 0;
+    } else {
+      const critDist = (S.tgtL && S.distL < 3.0) || (S.tgtR && S.distR < 3.0);
+      const critTTC = minTTC < 2.5;
+      S.alertLevel = (critDist || critTTC) ? 2 : 1;
+    }
+
+    // ─ Static Power Display Updates ─
+    document.getElementById('vin-val').textContent = `12.4V`;
+    document.getElementById('vin-val').className = 'val val-grn';
+    document.getElementById('v5-val').textContent = `5.01V`;
+    document.getElementById('v5-val').className = 'val val-grn';
+    document.getElementById('v33-val').textContent = `3.30V`;
+    document.getElementById('v33-val').className = 'val val-grn';
+    
+    setLed('sled-pwr', 'grn'); setLed('sled-5v', 'grn');
+    document.getElementById('cpu-freq').textContent = '240 MHz';
+    document.getElementById('wifi-st').textContent = S.progMode ? 'OFF (PROG)' : 'OFF';
+    setLed('sled-imu', 'grn'); setLed('sled-oled', 'grn'); setLed('sled-drv', 'grn');
+    setLed('sled-us', 'grn'); setLed('sled-led', 'grn');
+
+    // ─ Status LED blink ─
+    const blink = (Math.sin(tSec * 2 * Math.PI) > 0);
+    ledGlowMat.emissiveIntensity = blink ? 2 : 0;
+    statusLedLight.intensity = blink ? 3 : 0;
+    setLed('led-status', blink ? 'grn' : 'off');
+    document.getElementById('led-status').className = 'led ' + (blink ? 'led-grn' : 'led-off');
+
+    const trigOn = (tSec % 0.06 < 0.01);
+    const echoOn = trigOn && S.usDist < 300;
+    setLed('led-trig', trigOn ? 'amb' : 'off');
+    setLed('led-echo', echoOn ? 'grn' : 'off');
+
+    // ─ IMU Engine Vibration simulation ─
+    if(now - lastImuUpdate > 50) {
+      lastImuUpdate = now;
+      imuNoise.ax += (Math.random()-0.5)*0.3; imuNoise.ax *= 0.7;
+      imuNoise.ay += (Math.random()-0.5)*0.3; imuNoise.ay *= 0.7;
+      imuNoise.az += (Math.random()-0.5)*0.15; imuNoise.az *= 0.8;
+      // Add a slight harmonic sine wave to simulate engine vibration through the PCB
+      const harmonic = Math.sin(tSec * 45) * 1.5; 
+      imuNoise.gx += (Math.random()-0.5)*2 + harmonic; imuNoise.gx *= 0.6;
+      imuNoise.gy += (Math.random()-0.5)*2 + harmonic; imuNoise.gy *= 0.6;
+      imuNoise.gz += (Math.random()-0.5)*1; imuNoise.gz *= 0.7;
+      
+      S.imuAx = imuNoise.ax; S.imuAy = imuNoise.ay; S.imuAz = 9.81+imuNoise.az;
+      S.imuRoll += imuNoise.gx*0.05; S.imuRoll *= 0.98;
+      S.imuPitch += imuNoise.gy*0.05; S.imuPitch *= 0.99;
+      
+      document.getElementById('ax').textContent = S.imuAx.toFixed(2);
+      document.getElementById('ay').textContent = S.imuAy.toFixed(2);
+      document.getElementById('az').textContent = S.imuAz.toFixed(2);
+      document.getElementById('gx').textContent = S.imuRoll.toFixed(1);
+      document.getElementById('gy').textContent = S.imuPitch.toFixed(1);
+      document.getElementById('gz').textContent = imuNoise.gz.toFixed(1);
+    }
+
+    // ─ Flash cycle (25Hz for crit, steady for warn) ─
+    flashTick++;
+    if(flashTick % 2 === 0) flashToggle = !flashToggle;
+    const showFlash = S.alertLevel === 2 ? flashToggle : true;
+
+    // ─ Mirror Indicators ─
+    const mL = document.getElementById('mirr-l');
+    const mR = document.getElementById('mirr-r');
+    mL.className = 'mirror-ind';
+    mR.className = 'mirror-ind';
+    if(S.tgtL && showFlash) mL.classList.add(S.alertLevel===2?'crit':'warn');
+    if(S.tgtR && showFlash) mR.classList.add(S.alertLevel===2?'crit':'warn');
+    document.getElementById('mirr-l-dist').textContent = S.tgtL ? `${S.distL.toFixed(1)}m` : '--';
+    document.getElementById('mirr-r-dist').textContent = S.tgtR ? `${S.distR.toFixed(1)}m` : '--';
+
+    // ─ TTC display ─
+    const ttcDisp = minTTC < 99 ? minTTC : null;
+    document.getElementById('ttc-big').textContent = ttcDisp ? ttcDisp.toFixed(1) : '--';
+    document.getElementById('ttc-big').style.color = S.alertLevel===2?'var(--red)':S.alertLevel===1?'var(--amber)':'var(--accent)';
+    document.getElementById('speed-info').textContent = `L:${S.speedL}km/h R:${S.speedR}km/h`;
+
+    // ─ Alert Box ─
+    const ab = document.getElementById('alert-box');
+    if(S.alertLevel === 2) {
+      ab.className = 'alert-box alert-crit'; ab.textContent = '⚠ BLIND SPOT CRITICAL';
+    } else if(S.alertLevel === 1) {
+      ab.className = 'alert-box alert-warn'; ab.textContent = '◉ TARGET DETECTED';
+    } else {
+      ab.className = 'alert-box alert-ok'; ab.textContent = '✓ SCANNING — CLEAR';
+    }
+
+    // ─ Radar lights ─
+    const rPulse = 0.8 + 0.8*Math.sin(tSec * 20);
+    radarLightL.intensity = S.tgtL ? (S.alertLevel===2?4*flashToggle:2)*rPulse : rPulse*0.3;
+    radarLightR.intensity = S.tgtR ? (S.alertLevel===2?4*flashToggle:2)*rPulse : rPulse*0.3;
+    radarLightL.color.set(S.tgtL ? (S.alertLevel===2?0xff2244:0xffaa00) : 0x00aaff);
+    radarLightR.color.set(S.tgtR ? (S.alertLevel===2?0xff2244:0xffaa00) : 0x00aaff);
+    setLed('sled-l', S.tgtL ? (S.alertLevel===2?'red':'amb') : 'grn');
+    setLed('sled-r', S.tgtR ? (S.alertLevel===2?'red':'amb') : 'grn');
+
+    // ─ Buzzer ─
+    const buzOn = S.audioOn && S.alertLevel === 2 && flashToggle;
+    document.getElementById('buz-val').textContent = buzOn ? 'BEEP!' : 'IDLE';
+    document.getElementById('buz-val').className = 'val ' + (buzOn ? 'val-red' : '');
+    buzzerLight.intensity = buzOn ? 8 : 0;
+
+    // ─ Haptics ─
+    S.drvActive = S.alertLevel > 0;
+    S.drvSide = S.tgtL && S.tgtR ? 'L+R' : S.tgtL ? 'L' : S.tgtR ? 'R' : null;
+    document.getElementById('drv-en').textContent = 'HIGH';
+    document.getElementById('drv-en').className = 'val val-grn';
+    document.getElementById('drv-wv').textContent = S.drvActive ? `Effect 14 (DblClick)` : 'IDLE';
+    document.getElementById('hap-l').textContent = (S.tgtL && S.alertLevel>0) ? (S.alertLevel===2?'VIBRATE!':'PULSE') : 'IDLE';
+    document.getElementById('hap-l').className = 'val ' + ((S.tgtL&&S.alertLevel===2)?'val-red':(S.tgtL&&S.alertLevel===1)?'val-amb':'');
+    document.getElementById('hap-r').textContent = (S.tgtR && S.alertLevel>0) ? (S.alertLevel===2?'VIBRATE!':'PULSE') : 'IDLE';
+    document.getElementById('hap-r').className = 'val ' + ((S.tgtR&&S.alertLevel===2)?'val-red':(S.tgtR&&S.alertLevel===1)?'val-amb':'');
+
+    // Haptic waveform
+    if(now - lastHapUpdate > 16) {
+      lastHapUpdate = now;
+      const hv = S.drvActive ? (S.alertLevel===2 ? Math.sin(tSec*40)*0.9 : Math.sin(tSec*15)*0.4) : 0;
+      hapWave.push(hv); if(hapWave.length>260) hapWave.shift();
+    }
+
+    // ─ LED brightness material update ─
+    ledGlowAmb.emissiveIntensity = S.ledBr / 100 * 3;
+    document.getElementById('led-br-val').textContent = `${Math.round(S.ledBr)}%`;
+
+    // ─ UART Live Outputs ─
+    if(now - lastUartL > 500) {
+      lastUartL = now;
+      if(S.tgtL) {
+        const distCm = Math.round(S.distL * 100);
+        const energy = Math.min(255, Math.round(100 + (20-S.distL)*7));
+        const state = S.alertLevel===2 ? 0x02 : 0x01;
+        appendUART(`UART1[L]: ${makeLD2410Frame(distCm, energy, state)}`);
+      } else {
+        appendUART(`UART1[L]: AA FF 03 00 00 00 00 00 00 55`);
+      }
+    }
+    if(now - lastUartR > 700) {
+      lastUartR = now;
+      if(S.tgtR) {
+        const distCm = Math.round(S.distR * 100);
+        const energy = Math.min(255, Math.round(100 + (20-S.distR)*7));
+        const state = S.alertLevel===2 ? 0x02 : 0x01;
+        appendUART(`UART2[R]: ${makeLD2410Frame(distCm, energy, state)}`);
+      } else {
+        appendUART(`UART2[R]: AA FF 03 00 00 00 00 00 00 55`);
+      }
+    }
+
+    // ─ LD2410 status display ─
+    document.getElementById('ld-l-dist').textContent = S.tgtL ? `${S.distL.toFixed(1)}m` : '--';
+    document.getElementById('ld-l-dist').className = 'val ' + (S.tgtL ? (S.alertLevel===2?'val-red':'val-amb') : '');
+    document.getElementById('ld-l-eng').textContent = S.tgtL ? `${Math.min(255,Math.round(100+(20-S.distL)*7))}` : '--';
+    document.getElementById('ld-l-st').textContent = S.tgtL ? (S.alertLevel===2?'MOV':'STAT') : 'NONE';
+    document.getElementById('ld-r-dist').textContent = S.tgtR ? `${S.distR.toFixed(1)}m` : '--';
+    document.getElementById('ld-r-dist').className = 'val ' + (S.tgtR ? (S.alertLevel===2?'val-red':'val-amb') : '');
+    document.getElementById('ld-r-eng').textContent = S.tgtR ? `${Math.min(255,Math.round(100+(20-S.distR)*7))}` : '--';
+    document.getElementById('ld-r-st').textContent = S.tgtR ? (S.alertLevel===2?'MOV':'STAT') : 'NONE';
+
+    // ─ PCB trace glow on alert ─
+    if(S.alertLevel===2 && showFlash) {
+      ledGlowRed.emissiveIntensity = 3;
+    } else { ledGlowRed.emissiveIntensity = 0; }
+
+  } else if (!S.pwr) {
+    // POWER OFF / COOLDOWN PHYSICS
+    // Cool down the regulator smoothly towards ambient
+    S.regTemp += (25 - S.regTemp) * dt * 0.05;
+    document.getElementById('reg-temp').textContent = `${S.regTemp.toFixed(1)}°C`;
+    document.getElementById('reg-temp').className = 'val ' + (S.regTemp > 60 ? 'val-amb' : '');
+    
+    radarLightL.intensity = 0; radarLightR.intensity = 0;
+    buzzerLight.intensity = 0; statusLedLight.intensity = 0;
+    ledGlowMat.emissiveIntensity = 0; ledGlowRed.emissiveIntensity = 0; ledGlowAmb.emissiveIntensity = 0;
+    S.alertLevel = -1;
+    S.current = 0;
+    
+    document.getElementById('vin-val').textContent = `0.0V`; document.getElementById('vin-val').className = 'val';
+    document.getElementById('v5-val').textContent = `0.00V`; document.getElementById('v5-val').className = 'val';
+    document.getElementById('v33-val').textContent = `0.00V`; document.getElementById('v33-val').className = 'val';
+    
+    document.getElementById('cpu-freq').textContent = '-- MHz';
+    document.getElementById('wifi-st').textContent = 'OFF';
+    document.getElementById('curr-bar').style.width = '0%';
+    document.getElementById('curr-val').textContent = '0 mA / 2000 mA';
+    document.getElementById('ttc-big').textContent = '--';
+    document.getElementById('alert-box').className = 'alert-box';
+    document.getElementById('alert-box').textContent = 'SYSTEM OFFLINE';
+    ['sled-l','sled-r','sled-us','sled-imu','sled-drv','sled-oled','sled-led','led-status'].forEach(id => setLed(id,'off'));
+    ['ld-l-dist','ld-l-eng','ld-l-st','ld-r-dist','ld-r-eng','ld-r-st'].forEach(id=>{document.getElementById(id).textContent='--'; document.getElementById(id).className='val';});
+    document.getElementById('hap-l').textContent='IDLE'; document.getElementById('hap-r').textContent='IDLE';
+    document.getElementById('buz-val').textContent='OFF';
+    document.getElementById('drv-en').textContent='LOW'; document.getElementById('drv-en').className='val';
+    hapWave = new Array(260).fill(0);
+    document.getElementById('mirr-l').className='mirror-ind';
+    document.getElementById('mirr-r').className='mirror-ind';
+  }
+
+  drawOLED();
+  drawIMU();
+  drawHaptic();
+  updateScope();
+  renderer.render(scene, camera);
+}
+
+simLoop();
+</script>
+</body>
+</html>
